@@ -225,7 +225,7 @@
       </div>
       <div class="kpi">
         <div class="label">ERC-8021 Repo Tag</div>
-        <div class="val" id="kpi-tag">celo_fa9aa040a81a</div>
+        <div class="val" id="kpi-tag">celo_649f522e1955</div>
         <div class="sub">Payout: 0x445F…FC9E</div>
       </div>
     </section>
@@ -278,7 +278,7 @@
             <input id="recipient-addr" type="text" value="0x445F7447532d3e9300194E289C7C023A5f3CFc9E" />
           </label>
           <label class="field">ERC-8021 Attribution Tag
-            <input id="quote-tag" type="text" value="celo_fa9aa040a81a" />
+            <input id="quote-tag" type="text" value="celo_649f522e1955" />
           </label>
           <button class="primary" id="run-quote-btn" type="button">Compute Corridor Quote</button>
         </div>
@@ -332,7 +332,7 @@
             <input id="repo-slug-input" type="text" value="z121245017-ai/celo-corridor-agent" />
           </label>
           <label class="field">Attribution Codes (comma-separated lowercase `[a-z0-9_]`)
-            <input id="codes-input" type="text" value="celo_fa9aa040a81a,novacorridor" />
+            <input id="codes-input" type="text" value="celo_649f522e1955,novacorridor" />
           </label>
           <label class="field">Base Calldata (Hex)
             <input id="base-calldata-input" type="text" value="0xa9059cbb000000000000000000000000445f7447532d3e9300194e289c7c023a5f3cfc9e0000000000000000000000000000000000000000000000000000000000989680" />
@@ -410,7 +410,7 @@
       const sellAmountHuman = Number(document.getElementById("sell-amount").value || 100);
       const capUsd = Number(document.getElementById("altana-cap").value || 500);
       const recipient = document.getElementById("recipient-addr").value.trim();
-      const attributionCode = document.getElementById("quote-tag").value.trim() || "celo_fa9aa040a81a";
+      const attributionCode = document.getElementById("quote-tag").value.trim() || "celo_649f522e1955";
       const badge = document.getElementById("altana-badge");
 
       try {

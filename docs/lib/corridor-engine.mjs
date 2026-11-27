@@ -8,9 +8,9 @@ import {
   encodeErc20TransferCalldata,
   resolveToken,
 } from "./celo-rpc.mjs";
-import { appendDataSuffix, codeFromRepo } from "./erc8021.mjs";
+import { appendDataSuffix } from "./erc8021.mjs";
 
-export const DEFAULT_ATTRIBUTION_CODE = codeFromRepo("z121245017-ai/celo-corridor-agent");
+export const DEFAULT_ATTRIBUTION_CODE = "celo_649f522e1955";
 
 /** Reference USD rates used only if live open.er-api.com is unreachable (flagged in output). */
 export const FALLBACK_USD_RATES = {

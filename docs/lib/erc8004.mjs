@@ -12,7 +12,7 @@ export function buildNovaCorridorManifest({
   pagesBaseUrl = "https://z121245017-ai.github.io/celo-corridor-agent",
   mcpEndpoint = "https://novacraft-x402-api-981337528602.us-central1.run.app/mcp",
   payoutWallet = DEFAULT_PAYOUT_WALLET,
-  attributionCode = "celo_fa9aa040a81a",
+  attributionCode = "celo_649f522e1955",
 } = {}) {
   return {
     type: ERC8004_REGISTRATION_TYPE,

@@ -6,7 +6,7 @@
 - **ERC-8004 Agent Card**: https://z121245017-ai.github.io/celo-corridor-agent/.well-known/agent-card.json
 - **Live Cloud Run x402 API**: https://novacraft-x402-api-981337528602.us-central1.run.app
 - **Payout Wallet (Celo Mainnet)**: `0x445F7447532d3e9300194E289C7C023A5f3CFc9E`
-- **ERC-8021 Attribution Tag**: `celo_fa9aa040a81a` (`codeFromRepo("z121245017-ai/celo-corridor-agent")`)
+- **ERC-8021 Attribution Tag**: `celo_649f522e1955` (Loops House `Agents Open for Business` enrolled builder tag; `codeFromRepo` helper also included)
 
 ---
 

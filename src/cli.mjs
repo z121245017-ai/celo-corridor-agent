@@ -3,7 +3,6 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   buildNovaCorridorManifest,
-  codeFromRepo,
   computeCorridorQuote,
   fetchLiveUsdRates,
   fromDataSuffix,
@@ -44,7 +43,7 @@ async function main() {
       break;
     }
     case "encode-8021": {
-      const codes = args.length ? args : [codeFromRepo("z121245017-ai/celo-corridor-agent")];
+      const codes = args.length ? args : ["celo_649f522e1955"];
       console.log(JSON.stringify({ codes, suffix: toDataSuffix(codes) }, null, 2));
       break;
     }

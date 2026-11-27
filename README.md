@@ -77,3 +77,14 @@ node src/cli.mjs validate-8004 docs/.well-known/agent-card.json
 
 - **Eligible**: **Stablecoin Corridors (Textile FX)** and **Altana Smart Agentic Wallets**.
 - **Excluded**: **Self Agent ID** (requires passport NFC KYC).
+
+## Judge Verification Map
+
+| Evaluation Requirement | Exact Evidence & Verification Command |
+| :--- | :--- |
+| **Celo Mainnet ERC-8004 Identity (`#10155`)** | Live TX [`0xa918…7a42`](https://celoscan.io/tx/0xa918b0042a06e857e03dfe5acabb499b282f4de6e7d69ac94247049ea1a87a42) on `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432` + hosted [`agent-card.json`](https://z121245017-ai.github.io/celo-corridor-agent/.well-known/agent-card.json) (`node src/cli.mjs validate-8004 docs/.well-known/agent-card.json`) |
+| **ERC-8021 Builder Attribution (`celo_649f522e1955`)** | Wire-exact Schema 0 encoder/decoder in `docs/lib/erc8021.mjs` verified against `ox/erc8021` vector + on-chain suffix in TX `0xa918…7a42` (`npm test`) |
+| **Track 1: Stablecoin Corridors (Textile FX + Mento)** | All 6 Textile FX corridors (`USD₮ -> cNGN / IDRX / wBRL / wARS / wMXN / wCOP`) + Mento fallback in `docs/lib/corridor-engine.mjs` (`node src/cli.mjs quote USD₮ cNGN 250`) |
+| **Track 2: Altana Smart Agentic Wallets** | Non-custodial spend-cap, allowlist, expiry, audit-reason codes & sequential batch cap guard (`evaluateAltanaSessionPolicy` / `evaluateAltanaBatchPolicy`) in `docs/lib/corridor-engine.mjs` (`npm test`) |
+| **x402 Preflight & Counterparty Safety** | Live Celo RPC `eth_getCode` + `api.x402.celo.org/supported` + DexScreener + live Cloud Run HTTP `402 PAYMENT-REQUIRED` probe in `docs/lib/risk-preflight.mjs` (`node src/cli.mjs preflight 0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e`) |
+| **Open-Source License** | Canonical MIT [`LICENSE`](./LICENSE) |

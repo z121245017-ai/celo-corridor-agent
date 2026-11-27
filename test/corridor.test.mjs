@@ -9,6 +9,7 @@ import {
 } from "../docs/lib/celo-rpc.mjs";
 import {
   computeCorridorQuote,
+  evaluateAltanaBatchPolicy,
   evaluateAltanaSessionPolicy,
   formatAtomic,
   toAtomic,
@@ -103,4 +104,59 @@ test("ABI string decoder and ERC-20 transfer encoder work cleanly", () => {
   const txData = encodeErc20TransferCalldata("0x445F7447532d3e9300194E289C7C023A5f3CFc9E", 1000000n);
   assert.equal(txData.length, 138);
   assert.ok(txData.startsWith("0xa9059cbb"));
+});
+
+test("Altana policy emits explicit audit reasons and rejects malformed/negative inputs", () => {
+  const neg = evaluateAltanaSessionPolicy({
+    usdAmount: -10,
+    targetContract: CELO_PROTOCOLS.TEXTILE_LIMIT_ORDER_REACTOR,
+  });
+  assert.equal(neg.approved, false);
+  assert.deepEqual(neg.reasons, ["INVALID_POLICY_INPUT"]);
+
+  const badDate = evaluateAltanaSessionPolicy({
+    usdAmount: 50,
+    targetContract: CELO_PROTOCOLS.TEXTILE_LIMIT_ORDER_REACTOR,
+    sessionPolicy: { expiresAtIso: "not-a-date" },
+  });
+  assert.equal(badDate.approved, false);
+  assert.deepEqual(badDate.reasons, ["INVALID_POLICY_INPUT"]);
+
+  const multiFail = evaluateAltanaSessionPolicy({
+    usdAmount: 600,
+    targetContract: "0x000000000000000000000000000000000000dead",
+    sessionPolicy: { spendCapUsd: 500, expiresAtIso: "2020-01-01T00:00:00Z" },
+  });
+  assert.equal(multiFail.approved, false);
+  assert.deepEqual(multiFail.reasons, ["SPEND_CAP_EXCEEDED", "CONTRACT_NOT_ALLOWLISTED", "SESSION_EXPIRED"]);
+});
+
+test("Altana batch policy enforces cumulative period spend cap across sequential payouts", () => {
+  const batch = evaluateAltanaBatchPolicy(
+    [
+      { id: "p1", usdAmount: 200, targetContract: CELO_PROTOCOLS.TEXTILE_LIMIT_ORDER_REACTOR },
+      { id: "p2", usdAmount: 250, targetContract: CELO_PROTOCOLS.MENTO_BROKER_PROXY },
+      { id: "p3", usdAmount: 100, targetContract: CELO_PROTOCOLS.TEXTILE_LIMIT_ORDER_REACTOR },
+      { id: "p4", usdAmount: 25, targetContract: "0x000000000000000000000000000000000000dead" },
+      { id: "p5", usdAmount: 50, targetContract: CELO_PROTOCOLS.TEXTILE_LIMIT_ORDER_REACTOR },
+    ],
+    { spendCapUsd: 500, spentInPeriodUsd: 0 },
+  );
+  assert.equal(batch.approvedCount, 3); // p1 (200) + p2 (250) + p5 (50) = 500
+  assert.equal(batch.blockedCount, 2); // p3 exceeds 500, p4 unallowlisted
+  assert.equal(batch.totalApprovedUsd, 500);
+  assert.equal(batch.remainingCapUsd, 0);
+  assert.deepEqual(batch.decisions[2].decision.reasons, ["SPEND_CAP_EXCEEDED"]);
+  assert.deepEqual(batch.decisions[3].decision.reasons, ["CONTRACT_NOT_ALLOWLISTED"]);
+});
+
+test("All 6 Textile FX corridors route through LimitOrderReactor with valid ERC-8021 suffix", () => {
+  for (const sym of ["cNGN", "IDRX", "wBRL", "wARS", "wMXN", "wCOP"]) {
+    const q = computeCorridorQuote({ sellSymbol: "USD₮", buySymbol: sym, sellAmountHuman: 50 });
+    assert.equal(q.executionVenue, "Textile FX RFQ");
+    assert.equal(q.settlementContract, CELO_PROTOCOLS.TEXTILE_LIMIT_ORDER_REACTOR);
+    assert.equal(q.altanaPolicy.approved, true);
+    const decoded = fromDataSuffix(q.payout.erc8021TaggedCalldata);
+    assert.deepEqual(decoded.codes, ["celo_649f522e1955"]);
+  }
 });

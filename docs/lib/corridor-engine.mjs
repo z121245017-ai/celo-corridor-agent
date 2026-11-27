@@ -96,11 +96,21 @@ export function evaluateAltanaSessionPolicy({
   sessionPolicy = {},
   nowMs = Date.now(),
 }) {
+  const amountNum = Number(usdAmount);
   const capUsd = Number(sessionPolicy.spendCapUsd ?? 500);
   const spentPeriodUsd = Number(sessionPolicy.spentInPeriodUsd ?? 0);
   const expiresAtMs = sessionPolicy.expiresAtIso
     ? Date.parse(sessionPolicy.expiresAtIso)
     : nowMs + 7 * 24 * 3600 * 1000;
+  const validInputs =
+    Number.isFinite(amountNum) &&
+    amountNum > 0 &&
+    Number.isFinite(capUsd) &&
+    capUsd >= 0 &&
+    Number.isFinite(spentPeriodUsd) &&
+    spentPeriodUsd >= 0 &&
+    Number.isFinite(expiresAtMs);
+
   const allowlist = (
     sessionPolicy.allowlist ?? [
       CELO_PROTOCOLS.TEXTILE_LIMIT_ORDER_REACTOR,
@@ -110,16 +120,55 @@ export function evaluateAltanaSessionPolicy({
     ]
   ).map((a) => a.toLowerCase());
 
+  const withinSpendCap = validInputs && spentPeriodUsd + amountNum <= capUsd;
+  const contractAllowed = validInputs && allowlist.includes(String(targetContract).toLowerCase());
+  const sessionNotExpired = validInputs && nowMs < expiresAtMs;
+  const reasons = [];
+  if (!validInputs) reasons.push("INVALID_POLICY_INPUT");
+  if (validInputs && !withinSpendCap) reasons.push("SPEND_CAP_EXCEEDED");
+  if (validInputs && !contractAllowed) reasons.push("CONTRACT_NOT_ALLOWLISTED");
+  if (validInputs && !sessionNotExpired) reasons.push("SESSION_EXPIRED");
+
   const checks = {
-    withinSpendCap: spentPeriodUsd + usdAmount <= capUsd,
-    remainingCapUsd: Number(Math.max(0, capUsd - spentPeriodUsd).toFixed(4)),
-    contractAllowed: allowlist.includes(String(targetContract).toLowerCase()),
-    sessionNotExpired: nowMs < expiresAtMs,
-    expiresAtIso: new Date(expiresAtMs).toISOString(),
+    withinSpendCap,
+    remainingCapUsd: validInputs ? Number(Math.max(0, capUsd - spentPeriodUsd).toFixed(4)) : 0,
+    contractAllowed,
+    sessionNotExpired,
+    expiresAtIso: Number.isFinite(expiresAtMs) ? new Date(expiresAtMs).toISOString() : null,
+    reasons,
   };
   return {
-    approved: checks.withinSpendCap && checks.contractAllowed && checks.sessionNotExpired,
+    approved: validInputs && withinSpendCap && contractAllowed && sessionNotExpired,
     ...checks,
+  };
+}
+
+/**
+ * Evaluates a sequential batch of payouts under a single Altana session-key policy,
+ * tracking cumulative period spend so later payouts cannot exceed the period cap.
+ */
+export function evaluateAltanaBatchPolicy(payments, sessionPolicy = {}, nowMs = Date.now()) {
+  let cumulativeSpentUsd = Number(sessionPolicy.spentInPeriodUsd ?? 0);
+  const decisions = [];
+  for (const item of payments) {
+    const decision = evaluateAltanaSessionPolicy({
+      usdAmount: item.usdAmount,
+      targetContract: item.targetContract,
+      sessionPolicy: { ...sessionPolicy, spentInPeriodUsd: cumulativeSpentUsd },
+      nowMs,
+    });
+    if (decision.approved) {
+      cumulativeSpentUsd = Number((cumulativeSpentUsd + Number(item.usdAmount)).toFixed(6));
+    }
+    decisions.push({ ...item, decision, cumulativeSpentAfterUsd: cumulativeSpentUsd });
+  }
+  const capUsd = Number(sessionPolicy.spendCapUsd ?? 500);
+  return {
+    approvedCount: decisions.filter((d) => d.decision.approved).length,
+    blockedCount: decisions.filter((d) => !d.decision.approved).length,
+    totalApprovedUsd: Number((cumulativeSpentUsd - Number(sessionPolicy.spentInPeriodUsd ?? 0)).toFixed(4)),
+    remainingCapUsd: Number(Math.max(0, capUsd - cumulativeSpentUsd).toFixed(4)),
+    decisions,
   };
 }
 

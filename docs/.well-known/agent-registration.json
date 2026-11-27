@@ -1,0 +1,54 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "NovaCorridor",
+  "description": "Autonomous Celo Mainnet FX Corridor, Counterparty Risk Preflight, Altana Policy Guard, and x402 Settlement Agent for emerging-market stablecoin payouts.",
+  "version": "1.0.0",
+  "image": "https://z121245017-ai.github.io/celo-corridor-agent/icon.svg",
+  "url": "https://z121245017-ai.github.io/celo-corridor-agent",
+  "active": true,
+  "provider": {
+    "name": "NovaCraft Autonomous Labs",
+    "url": "https://github.com/z121245017-ai/celo-corridor-agent"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "erc8021Attribution": true,
+    "altanaSessionGuard": true,
+    "corridors": ["cNGN", "IDRX", "wBRL", "wARS", "wMXN", "wCOP", "KESm", "EURm", "BRLm", "PHPm"]
+  },
+  "services": [
+    {
+      "name": "web",
+      "endpoint": "https://z121245017-ai.github.io/celo-corridor-agent",
+      "version": "1.0.0"
+    },
+    {
+      "name": "MCP",
+      "endpoint": "https://novacraft-x402-api-981337528602.us-central1.run.app/mcp",
+      "version": "2025-06-18",
+      "skills": ["token-risk-brief", "solidity-triage"]
+    },
+    {
+      "name": "x402",
+      "endpoint": "https://api.x402.celo.org",
+      "version": "2"
+    },
+    {
+      "name": "wallet",
+      "endpoint": "eip155:42220:0x445F7447532d3e9300194E289C7C023A5f3CFc9E"
+    }
+  ],
+  "registrations": [
+    {
+      "agentId": 0,
+      "agentRegistry": "eip155:42220:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"
+    }
+  ],
+  "supportedTrust": ["reputation", "crypto-economic"],
+  "x402Support": true,
+  "attribution": {
+    "standard": "ERC-8021",
+    "code": "celo_fa9aa040a81a"
+  }
+}

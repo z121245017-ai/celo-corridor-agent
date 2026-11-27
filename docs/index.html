@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaCorridor — Celo Mainnet FX &amp; x402 Agent</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #070d09;
+      --surface: #0e1812;
+      --surface-2: #142219;
+      --border: #233a2c;
+      --text: #eef6ef;
+      --muted: #98b09e;
+      --celo-green: #35d07f;
+      --celo-lime: #fcff52;
+      --warn: #f59e0b;
+      --danger: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, rgba(53, 208, 127, 0.12), transparent 36%), var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+    header.hero {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 20px 24px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: linear-gradient(135deg, rgba(20, 34, 25, 0.96), rgba(10, 18, 13, 0.96));
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand img { width: 44px; height: 44px; border-radius: 10px; flex-shrink: 0; }
+    .brand h1 { margin: 0; font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.02em; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(53, 208, 127, 0.14);
+      color: var(--celo-green);
+      border: 1px solid rgba(53, 208, 127, 0.3);
+    }
+    .pill.lime { background: rgba(252, 255, 82, 0.12); color: var(--celo-lime); border-color: rgba(252, 255, 82, 0.3); }
+    .pill.warn { background: rgba(245, 158, 11, 0.14); color: var(--warn); border-color: rgba(245, 158, 11, 0.3); }
+    .pill.danger { background: rgba(248, 113, 113, 0.14); color: var(--danger); border-color: rgba(248, 113, 113, 0.35); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin: 18px 0;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .kpi .label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .kpi .val { font-family: var(--mono); font-size: 1.15rem; font-weight: 700; margin-top: 4px; color: var(--text); word-break: break-all; }
+    .kpi .sub { font-size: 0.78rem; color: var(--celo-green); margin-top: 2px; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 14px; }
+    .tab-btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: var(--celo-green);
+      color: #05120a;
+      border-color: var(--celo-green);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      min-width: 0;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.05rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    label.field { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 10px; }
+    input, select {
+      width: 100%;
+      margin-top: 5px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.88rem;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button.primary {
+      cursor: pointer;
+      border: none;
+      background: var(--celo-lime);
+      color: #07110b;
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+    button.secondary {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+    }
+    pre.codebox {
+      margin: 10px 0 0;
+      padding: 12px;
+      background: #050906;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: #c5e3cc;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .kv-list { display: grid; gap: 8px; font-size: 0.86rem; }
+    .kv-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 7px;
+      border-bottom: 1px dashed rgba(35, 58, 44, 0.75);
+    }
+    .kv-item span:first-child { color: var(--muted); }
+    .kv-item span:last-child { font-family: var(--mono); text-align: right; word-break: break-all; }
+    ul.findings { margin: 8px 0 0; padding-left: 18px; color: var(--text); font-size: 0.86rem; }
+    ul.findings li { margin-bottom: 6px; }
+    footer {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.82rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    a { color: var(--celo-green); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    @media (max-width: 520px) {
+      .row-2 { grid-template-columns: 1fr; }
+      header.hero { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <div>
+        <div class="brand">
+          <img src="icon.svg" alt="NovaCorridor Logo" />
+          <div>
+            <h1>NovaCorridor</h1>
+            <p>Celo Mainnet Autonomous FX Corridor, Counterparty Risk Preflight &amp; ERC-8021/ERC-8004 Agent</p>
+          </div>
+        </div>
+        <div class="pill-row">
+          <span class="pill">Celo Mainnet · eip155:42220</span>
+          <span class="pill lime">ERC-8004 + ERC-8021 Ready</span>
+          <span class="pill">Zero-KYC · $0.00 Gas Simulation</span>
+          <span class="pill" id="rpc-status-pill">Connecting forno.celo.org…</span>
+        </div>
+      </div>
+      <div>
+        <button class="secondary" id="refresh-telemetry-btn" type="button">Refresh Live RPC</button>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Live Celo Mainnet Telemetry">
+      <div class="kpi">
+        <div class="label">Celo Block Height</div>
+        <div class="val" id="kpi-block">—</div>
+        <div class="sub" id="kpi-gas">Gas: —</div>
+      </div>
+      <div class="kpi">
+        <div class="label">ERC-8004 Identity Registry</div>
+        <div class="val" id="kpi-8004">0x8004…a432</div>
+        <div class="sub" id="kpi-8004-sym">Symbol: checking…</div>
+      </div>
+      <div class="kpi">
+        <div class="label">x402 Celo Assets</div>
+        <div class="val" id="kpi-x402-count">—</div>
+        <div class="sub" id="kpi-fx-source">FX Feed: checking…</div>
+      </div>
+      <div class="kpi">
+        <div class="label">ERC-8021 Repo Tag</div>
+        <div class="val" id="kpi-tag">celo_fa9aa040a81a</div>
+        <div class="sub">Payout: 0x445F…FC9E</div>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="corridor" type="button">1. Corridor FX Simulator</button>
+      <button class="tab-btn" data-tab="preflight" type="button">2. Risk Preflight &amp; x402 Gate</button>
+      <button class="tab-btn" data-tab="erc8021" type="button">3. ERC-8021 Tag Lab</button>
+      <button class="tab-btn" data-tab="erc8004" type="button">4. ERC-8004 &amp; Hackathon Kit</button>
+    </nav>
+
+    <!-- TAB 1: Corridor Simulator -->
+    <section class="panel active" id="panel-corridor">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Corridor Parameters &amp; Altana Session Guard</h2>
+          <div class="row-2">
+            <label class="field">Sell Asset (USD Stablecoin)
+              <select id="sell-symbol">
+                <option value="USD₮" selected>USD₮ (Tether · 6 dec)</option>
+                <option value="USDC">USDC (Circle · 6 dec)</option>
+                <option value="USA₮">USA₮ (Tether America · 6 dec)</option>
+                <option value="USDm">USDm / cUSD (Mento · 18 dec)</option>
+              </select>
+            </label>
+            <label class="field">Target Local Stablecoin
+              <select id="buy-symbol">
+                <option value="cNGN" selected>cNGN · Nigerian Naira (Textile FX)</option>
+                <option value="wBRL">wBRL · Ripio Real (Textile FX)</option>
+                <option value="wARS">wARS · Ripio Peso ARG (Textile FX)</option>
+                <option value="wMXN">wMXN · Ripio Peso MXN (Textile FX)</option>
+                <option value="wCOP">wCOP · Ripio Peso COP (Textile FX)</option>
+                <option value="IDRX">IDRX · Rupiah 2 dec (Textile FX)</option>
+                <option value="KESm">KESm / cKES · Kenyan Shilling (Mento)</option>
+                <option value="EURm">EURm / cEUR · Euro (Mento)</option>
+                <option value="BRLm">BRLm / cREAL · Real (Mento)</option>
+                <option value="PHPm">PHPm / PUSO · Philippine Peso (Mento)</option>
+              </select>
+            </label>
+          </div>
+          <div class="row-2">
+            <label class="field">Sell Amount (USD)
+              <input id="sell-amount" type="number" min="1" step="1" value="250" />
+            </label>
+            <label class="field">Altana Session Cap (USD)
+              <input id="altana-cap" type="number" min="1" step="10" value="500" />
+            </label>
+          </div>
+          <label class="field">Recipient Address (Celo Mainnet)
+            <input id="recipient-addr" type="text" value="0x445F7447532d3e9300194E289C7C023A5f3CFc9E" />
+          </label>
+          <label class="field">ERC-8021 Attribution Tag
+            <input id="quote-tag" type="text" value="celo_fa9aa040a81a" />
+          </label>
+          <button class="primary" id="run-quote-btn" type="button">Compute Corridor Quote</button>
+        </div>
+
+        <div class="card">
+          <h2>Execution Quote &amp; Tagged Calldata <span class="pill" id="altana-badge">Checking…</span></h2>
+          <div class="kv-list" id="quote-summary"></div>
+          <label class="field" style="margin-top:12px;">ERC-8021 Tagged Transfer Calldata (Ready for Textile / Wallet Signer)
+            <pre class="codebox" id="quote-calldata">—</pre>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Risk Preflight -->
+    <section class="panel" id="panel-preflight">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Counterparty &amp; Token Risk Preflight</h2>
+          <label class="field">Quick Select Celo Contract
+            <select id="preflight-preset">
+              <option value="0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e">USD₮ · 0x4806…D5e</option>
+              <option value="0xcebA9300f2b948710d2653dD7B07f33A8B32118C">USDC · 0xcebA…18C</option>
+              <option value="0xF6829D7393dAe24509eb1E52eE8e572e2E271a4f">cNGN · 0xF682…a4f</option>
+              <option value="0xD76f5Faf6888e24D9F04Bf92a0c8B921FE4390e0">wBRL · 0xD76f…0e0</option>
+              <option value="0x18Bc5bcC660cf2B9cE3cd51a404aFe1a0cBD3C22">IDRX · 0x18Bc…C22</option>
+              <option value="0x445F7447532d3e9300194E289C7C023A5f3CFc9E">Payout EOA · 0x445F…c9E</option>
+            </select>
+          </label>
+          <label class="field">Target Celo Address
+            <input id="preflight-address" type="text" value="0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e" />
+          </label>
+          <button class="primary" id="run-preflight-btn" type="button">Run Live Preflight + x402 Gate</button>
+          <ul class="findings" id="preflight-findings">
+            <li>Click "Run Live Preflight + x402 Gate" to query forno.celo.org, x402.celo.org, DexScreener, and Cloud Run x402.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h2>Cloud Run HTTP 402 Challenge &amp; Telemetry <span class="pill" id="preflight-verdict">IDLE</span></h2>
+          <pre class="codebox" id="preflight-json">Waiting for live preflight query…</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ERC-8021 Tag Lab -->
+    <section class="panel" id="panel-erc8021">
+      <div class="grid-2">
+        <div class="card">
+          <h2>ERC-8021 Attribution Suffix Encoder</h2>
+          <label class="field">Derive Celo Builder Code from GitHub Repo
+            <input id="repo-slug-input" type="text" value="z121245017-ai/celo-corridor-agent" />
+          </label>
+          <label class="field">Attribution Codes (comma-separated lowercase `[a-z0-9_]`)
+            <input id="codes-input" type="text" value="celo_fa9aa040a81a,novacorridor" />
+          </label>
+          <label class="field">Base Calldata (Hex)
+            <input id="base-calldata-input" type="text" value="0xa9059cbb000000000000000000000000445f7447532d3e9300194e289c7c023a5f3cfc9e0000000000000000000000000000000000000000000000000000000000989680" />
+          </label>
+          <button class="primary" id="encode-8021-btn" type="button">Encode &amp; Verify Roundtrip</button>
+        </div>
+        <div class="card">
+          <h2>Decoded ERC-8021 Wire Breakdown</h2>
+          <div class="kv-list" id="erc8021-breakdown"></div>
+          <pre class="codebox" id="erc8021-output">—</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ERC-8004 & Hackathon Kit -->
+    <section class="panel" id="panel-erc8004">
+      <div class="grid-2">
+        <div class="card">
+          <h2>ERC-8004 Agent Registration Manifest <span class="pill" id="erc8004-badge">Validating…</span></h2>
+          <div class="kv-list">
+            <div class="kv-item"><span>Identity Registry</span><span>0x8004A169FB4a3325136EB29fA0ceB6D2e539a432</span></div>
+            <div class="kv-item"><span>Eligible Tracks</span><span>Stablecoin Corridors · Altana Agentic Wallets</span></div>
+            <div class="kv-item"><span>Excluded Track</span><span>Self Agent ID (requires Passport NFC KYC)</span></div>
+            <div class="kv-item"><span>Payout Wallet</span><span>0x445F7447532d3e9300194E289C7C023A5f3CFc9E</span></div>
+            <div class="kv-item"><span>Faucets (If Tx Needed)</span><span>CELO: PM2M4C · USD₮: QXO4ND</span></div>
+          </div>
+          <pre class="codebox" id="erc8004-json">Loading .well-known/agent-card.json…</pre>
+        </div>
+        <div class="card">
+          <h2>Live Celo x402 Facilitator Assets</h2>
+          <p style="font-size:0.86rem;color:var(--muted);margin-top:0;">
+            Fetched directly from <code>https://api.x402.celo.org/supported</code> (eip155:42220):
+          </p>
+          <pre class="codebox" id="x402-assets-json">Loading…</pre>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>NovaCorridor · Celo Mainnet (eip155:42220) · Built for Loops House "Agents Open for Business"</span>
+      <span>
+        <a href=".well-known/agent-card.json" target="_blank" rel="noopener">.well-known/agent-card.json</a> ·
+        <a href="https://github.com/z121245017-ai/celo-corridor-agent" target="_blank" rel="noopener">GitHub Repo</a> ·
+        <a href="https://www.loops.house/agents-open-for-business" target="_blank" rel="noopener">Hackathon Rules</a>
+      </span>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { CELO_TOKENS, getNetworkSnapshot } from "./lib/celo-rpc.mjs";
+    import { appendDataSuffix, codeFromRepo, fromDataSuffix, toDataSuffix } from "./lib/erc8021.mjs";
+    import { buildNovaCorridorManifest, validateErc8004Manifest } from "./lib/erc8004.mjs";
+    import { FALLBACK_USD_RATES, computeCorridorQuote, fetchLiveUsdRates } from "./lib/corridor-engine.mjs";
+    import { fetchCeloX402Capabilities, runRiskPreflight } from "./lib/risk-preflight.mjs";
+
+    const state = {
+      gasPriceWei: "202500000000",
+      usdRates: { ...FALLBACK_USD_RATES },
+      rateSource: "benchmark (initializing)",
+    };
+
+    // Tab switching
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`panel-${btn.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    function renderQuote() {
+      const sellSymbol = document.getElementById("sell-symbol").value;
+      const buySymbol = document.getElementById("buy-symbol").value;
+      const sellAmountHuman = Number(document.getElementById("sell-amount").value || 100);
+      const capUsd = Number(document.getElementById("altana-cap").value || 500);
+      const recipient = document.getElementById("recipient-addr").value.trim();
+      const attributionCode = document.getElementById("quote-tag").value.trim() || "celo_fa9aa040a81a";
+      const badge = document.getElementById("altana-badge");
+
+      try {
+        const q = computeCorridorQuote({
+          sellSymbol,
+          buySymbol,
+          sellAmountHuman,
+          recipient,
+          usdRates: state.usdRates,
+          rateSource: state.rateSource,
+          gasPriceWei: state.gasPriceWei,
+          attributionCode,
+          altanaSessionPolicy: { spendCapUsd: capUsd, spentInPeriodUsd: 0 },
+        });
+        badge.textContent = q.altanaPolicy.approved ? "ALTANA POLICY: APPROVED" : "ALTANA POLICY: BLOCKED";
+        badge.className = q.altanaPolicy.approved ? "pill" : "pill danger";
+
+        const rows = [
+          ["Corridor & Venue", `${q.corridor} via ${q.executionVenue}`],
+          ["Settlement Contract", q.settlementContract],
+          ["Sell Atomic", `${q.sellToken.amountAtomic} (${q.sellToken.decimals} dec)`],
+          ["Estimated Payout", `${q.buyToken.amountHuman.toLocaleString("en-US")} ${q.buyToken.symbol}`],
+          ["Buy Atomic", `${q.buyToken.amountAtomic} (${q.buyToken.decimals} dec)`],
+          ["Mid -> Exec Rate", `${q.fx.midMarketCrossRate} -> ${q.fx.executionRate} (${q.fx.spreadBps} bps)`],
+          ["Estimated Gas", `${q.gas.gasCostCelo} CELO (~$${q.gas.gasCostUsd})`],
+          ["FX Rate Feed", q.rateSource],
+        ];
+        document.getElementById("quote-summary").innerHTML = rows
+          .map(([k, v]) => `<div class="kv-item"><span>${k}</span><span>${v}</span></div>`)
+          .join("");
+        document.getElementById("quote-calldata").textContent = q.payout.erc8021TaggedCalldata;
+      } catch (err) {
+        badge.textContent = "INPUT ERROR";
+        badge.className = "pill danger";
+        document.getElementById("quote-calldata").textContent = err.message;
+      }
+    }
+
+    function render8021Lab() {
+      const repo = document.getElementById("repo-slug-input").value.trim();
+      const codesRaw = document.getElementById("codes-input").value.trim();
+      const baseHex = document.getElementById("base-calldata-input").value.trim();
+      const outEl = document.getElementById("erc8021-output");
+      const listEl = document.getElementById("erc8021-breakdown");
+      try {
+        const derived = codeFromRepo(repo);
+        document.getElementById("kpi-tag").textContent = derived;
+        const codes = codesRaw.split(",").map((s) => s.trim()).filter(Boolean);
+        const suffix = toDataSuffix(codes);
+        const tagged = appendDataSuffix(baseHex, codes);
+        const decoded = fromDataSuffix(tagged);
+        listEl.innerHTML = [
+          ["Derived Repo Tag", derived],
+          ["Decoded Codes", decoded.codes.join(", ")],
+          ["Codes Byte Length", `${decoded.codesLength} bytes (0x${decoded.codesLength.toString(16).padStart(2, "0")})`],
+          ["Schema ID", `0x0${decoded.schemaId}`],
+          ["Magic Marker", decoded.marker],
+        ]
+          .map(([k, v]) => `<div class="kv-item"><span>${k}</span><span>${v}</span></div>`)
+          .join("");
+        outEl.textContent = `Suffix:\n${suffix}\n\nTagged Calldata:\n${tagged}`;
+      } catch (err) {
+        listEl.innerHTML = "";
+        outEl.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    async function handlePreflight() {
+      const addr = document.getElementById("preflight-address").value.trim();
+      const verdictEl = document.getElementById("preflight-verdict");
+      const jsonEl = document.getElementById("preflight-json");
+      const findingsEl = document.getElementById("preflight-findings");
+      verdictEl.textContent = "RUNNING…";
+      verdictEl.className = "pill warn";
+      try {
+        const report = await runRiskPreflight(addr);
+        verdictEl.textContent = `${report.verdict} (${report.riskScore})`;
+        verdictEl.className = report.verdict === "LOW_RISK_READY" ? "pill" : "pill warn";
+        findingsEl.innerHTML = report.findings.map((f) => `<li>${f}</li>`).join("");
+        jsonEl.textContent = JSON.stringify(report, null, 2);
+      } catch (err) {
+        verdictEl.textContent = "ERROR";
+        verdictEl.className = "pill danger";
+        jsonEl.textContent = err.message;
+      }
+    }
+
+    async function loadManifest() {
+      const badge = document.getElementById("erc8004-badge");
+      const box = document.getElementById("erc8004-json");
+      let manifest;
+      try {
+        const res = await fetch("./.well-known/agent-card.json");
+        manifest = res.ok ? await res.json() : buildNovaCorridorManifest();
+      } catch {
+        manifest = buildNovaCorridorManifest();
+      }
+      const check = validateErc8004Manifest(manifest);
+      badge.textContent = check.valid ? "SCHEMA VALID (v1)" : "SCHEMA INVALID";
+      badge.className = check.valid ? "pill" : "pill danger";
+      box.textContent = JSON.stringify({ validation: check, manifest }, null, 2);
+    }
+
+    async function refreshTelemetry() {
+      const pill = document.getElementById("rpc-status-pill");
+      pill.textContent = "Syncing forno.celo.org…";
+      pill.className = "pill warn";
+
+      const [netRes, fxRes, x402Res] = await Promise.allSettled([
+        getNetworkSnapshot(),
+        fetchLiveUsdRates(),
+        fetchCeloX402Capabilities(),
+      ]);
+
+      if (netRes.status === "fulfilled") {
+        const net = netRes.value;
+        state.gasPriceWei = net.gasPriceWei;
+        document.getElementById("kpi-block").textContent = `#${net.blockNumber.toLocaleString("en-US")}`;
+        document.getElementById("kpi-gas").textContent = `Gas: ${net.gasPriceGwei} Gwei · chainId ${net.chainId}`;
+        document.getElementById("kpi-8004-sym").textContent = `Symbol: ${net.erc8004Registry.symbol} · Textile ${net.textileReactorCodeBytes}B`;
+        pill.textContent = `Live Celo #${net.blockNumber}`;
+        pill.className = "pill";
+      } else {
+        pill.textContent = "RPC Offline (Fallback)";
+        pill.className = "pill warn";
+      }
+
+      if (fxRes.status === "fulfilled") {
+        state.usdRates = fxRes.value.rates;
+        state.rateSource = fxRes.value.source;
+        document.getElementById("kpi-fx-source").textContent = `FX: ${fxRes.value.source}`;
+      }
+
+      if (x402Res.status === "fulfilled" && x402Res.value.ok) {
+        const assets = x402Res.value.supportedAssets;
+        document.getElementById("kpi-x402-count").textContent = `${assets.length} Tokens`;
+        document.getElementById("x402-assets-json").textContent = JSON.stringify(x402Res.value, null, 2);
+      } else {
+        document.getElementById("kpi-x402-count").textContent = "10+ Tokens";
+        document.getElementById("x402-assets-json").textContent = JSON.stringify(
+          Object.values(CELO_TOKENS).map((t) => ({ symbol: t.symbol, address: t.address, decimals: t.decimals })),
+          null,
+          2,
+        );
+      }
+
+      renderQuote();
+    }
+
+    // Wire events
+    ["sell-symbol", "buy-symbol", "sell-amount", "altana-cap", "recipient-addr", "quote-tag"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", renderQuote);
+      document.getElementById(id).addEventListener("change", renderQuote);
+    });
+    document.getElementById("run-quote-btn").addEventListener("click", renderQuote);
+    document.getElementById("preflight-preset").addEventListener("change", (e) => {
+      document.getElementById("preflight-address").value = e.target.value;
+    });
+    document.getElementById("run-preflight-btn").addEventListener("click", handlePreflight);
+    document.getElementById("encode-8021-btn").addEventListener("click", render8021Lab);
+    document.getElementById("refresh-telemetry-btn").addEventListener("click", refreshTelemetry);
+
+    // Boot
+    render8021Lab();
+    renderQuote();
+    loadManifest();
+    refreshTelemetry();
+  </script>
+</body>
+</html>

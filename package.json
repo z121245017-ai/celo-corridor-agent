@@ -1,0 +1,27 @@
+{
+  "name": "celo-corridor-agent",
+  "version": "1.0.0",
+  "description": "NovaCorridor — Autonomous Celo Mainnet Stablecoin Corridor, ERC-8004 Trustless Agent, ERC-8021 Attribution, Altana Policy Guard, and x402 Preflight Agent",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "bin": {
+    "novacorridor": "./src/cli.mjs"
+  },
+  "scripts": {
+    "test": "NODE_USE_ENV_PROXY=1 node --test test/*.test.mjs",
+    "smoke": "NODE_USE_ENV_PROXY=1 node src/cli.mjs status",
+    "quote": "NODE_USE_ENV_PROXY=1 node src/cli.mjs quote USD₮ cNGN 250",
+    "preflight": "NODE_USE_ENV_PROXY=1 node src/cli.mjs preflight 0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e"
+  },
+  "keywords": [
+    "celo",
+    "erc-8004",
+    "erc-8021",
+    "x402",
+    "stablecoins",
+    "textile-fx",
+    "mento",
+    "altana"
+  ],
+  "license": "MIT"
+}

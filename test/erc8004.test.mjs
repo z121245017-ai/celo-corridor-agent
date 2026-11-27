@@ -37,5 +37,7 @@ test("hosted docs/.well-known/agent-card.json and docs/agent.json match and vali
     const parsed = JSON.parse(fs.readFileSync(full, "utf8"));
     const check = validateErc8004Manifest(parsed);
     assert.equal(check.valid, true, `${rel} errors: ${check.errors.join("; ")}`);
+    assert.equal(parsed.registrations[0].agentId, 10155, `${rel} must carry live ERC-8004 agentId 10155`);
+    assert.deepEqual(check.warnings, [], `${rel} unexpected warnings: ${check.warnings.join("; ")}`);
   }
 });

@@ -7,6 +7,7 @@
 - **Live Cloud Run x402 API**: https://novacraft-x402-api-981337528602.us-central1.run.app
 - **Payout Wallet (Celo Mainnet)**: `0x445F7447532d3e9300194E289C7C023A5f3CFc9E`
 - **ERC-8021 Attribution Tag**: `celo_649f522e1955` (Loops House `Agents Open for Business` enrolled builder tag; `codeFromRepo` helper also included)
+- **Live ERC-8004 On-Chain Agent ID**: `#10155` on `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432` ([CeloScan TX `0xa918…7a42`](https://celoscan.io/tx/0xa918b0042a06e857e03dfe5acabb499b282f4de6e7d69ac94247049ea1a87a42), Block `83864504`, owner `0xEcA8Ac4BE10da6977f19Dc7D85Bb5951914B97B5`, ERC-8021 suffix `celo_649f522e1955`)
 
 ---
 

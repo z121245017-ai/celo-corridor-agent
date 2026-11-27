@@ -8,7 +8,7 @@ import { CELO_CAIP2, CELO_PROTOCOLS, DEFAULT_PAYOUT_WALLET, isValidAddress } fro
 export const ERC8004_REGISTRATION_TYPE = "https://eips.ethereum.org/EIPS/eip-8004#registration-v1";
 
 export function buildNovaCorridorManifest({
-  agentId = 0,
+  agentId = 10155,
   pagesBaseUrl = "https://z121245017-ai.github.io/celo-corridor-agent",
   mcpEndpoint = "https://novacraft-x402-api-981337528602.us-central1.run.app/mcp",
   payoutWallet = DEFAULT_PAYOUT_WALLET,

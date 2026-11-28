@@ -3,3 +3,5 @@ node_modules/
 coverage/
 .env
 *.log
+demo-assets/
+scripts/register-erc8004-live.mjs

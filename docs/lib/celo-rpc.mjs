@@ -13,8 +13,30 @@ export const CELO_PROTOCOLS = {
   ERC8004_IDENTITY_REGISTRY: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
   TEXTILE_LIMIT_ORDER_REACTOR: "0xa9AA0a64769cBed4d3B1Ceb4Df01CdE915C235b3",
   MENTO_BROKER_PROXY: "0x777A8255cA72412f0d706dc03C9D1987306B4CaD",
+  ALTANA_KEYSTORE: "0x83b30935f36d6ccf9B1ec3b5E47F2866b97cd27c",
+  ALTANA_KEYSTORE_CONTROLLER: "0x47bA5fc2A5b0CcB24BA3fAC9D4B59400eE9fd1D6",
   X402_FACILITATOR_SIGNER: "0x0d74D5Cefd2e7F24E623330ebE3d8D4cB45fFB48",
   CELO_NATIVE_ERC20: "0x471EcE3750Da237f93B8e339c536988b8978a438",
+};
+
+export const ALTANA_CELO_CONFIG = {
+  chainId: CELO_CHAIN_ID,
+  relayUrl: "https://relay.altana.network",
+  explorerUrl: "https://explorer.altana.network",
+  keyStore: CELO_PROTOCOLS.ALTANA_KEYSTORE,
+  keyStoreController: CELO_PROTOCOLS.ALTANA_KEYSTORE_CONTROLLER,
+  feeCurrencies: ["CELO", "USDC", "USD₮", "USA₮", "EURm"],
+};
+
+export const LIVE_AGENT_PROOF = {
+  agentId: 10155,
+  chainId: CELO_CHAIN_ID,
+  registry: CELO_PROTOCOLS.ERC8004_IDENTITY_REGISTRY,
+  agentWallet: "0xEcA8Ac4BE10da6977f19Dc7D85Bb5951914B97B5",
+  payoutWallet: DEFAULT_PAYOUT_WALLET,
+  builderTag: "celo_649f522e1955",
+  mintTxHash: "0xa918b0042a06e857e03dfe5acabb499b282f4de6e7d69ac94247049ea1a87a42",
+  mintBlock: 83864504,
 };
 
 /**
@@ -256,6 +278,16 @@ export async function getNetworkSnapshot(opts = {}) {
         method: "eth_getCode",
         params: [CELO_PROTOCOLS.MENTO_BROKER_PROXY, "latest"],
       },
+      {
+        id: "altanaKeystoreCode",
+        method: "eth_getCode",
+        params: [CELO_PROTOCOLS.ALTANA_KEYSTORE, "latest"],
+      },
+      {
+        id: "altanaControllerCode",
+        method: "eth_getCode",
+        params: [CELO_PROTOCOLS.ALTANA_KEYSTORE_CONTROLLER, "latest"],
+      },
     ],
     opts,
   );
@@ -264,6 +296,7 @@ export async function getNetworkSnapshot(opts = {}) {
   const blockNumber = parseInt(byId.blockNumber ?? "0x0", 16);
   const gasPriceWei = BigInt(byId.gasPrice ?? "0x0");
   const gasPriceGwei = Number(gasPriceWei) / 1e9;
+  const codeLen = (hex) => (hex && hex.length > 2 ? (hex.length - 2) / 2 : 0);
   return {
     rpcUrl: opts.rpcUrl ?? DEFAULT_CELO_RPC,
     chainId,
@@ -275,8 +308,10 @@ export async function getNetworkSnapshot(opts = {}) {
       address: CELO_PROTOCOLS.ERC8004_IDENTITY_REGISTRY,
       symbol: decodeAbiString(byId.erc8004Symbol),
     },
-    textileReactorCodeBytes: byId.textileCode ? (byId.textileCode.length - 2) / 2 : 0,
-    mentoBrokerCodeBytes: byId.mentoCode ? (byId.mentoCode.length - 2) / 2 : 0,
+    textileReactorCodeBytes: codeLen(byId.textileCode),
+    mentoBrokerCodeBytes: codeLen(byId.mentoCode),
+    altanaKeystoreCodeBytes: codeLen(byId.altanaKeystoreCode),
+    altanaControllerCodeBytes: codeLen(byId.altanaControllerCode),
     fetchedAt: new Date().toISOString(),
   };
 }

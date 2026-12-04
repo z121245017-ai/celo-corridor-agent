@@ -1,14 +1,21 @@
 /**
- * NovaCorridor FX Quote, Spread, Gas & Altana Session-Key Policy Engine.
+ * NovaCorridor FX Quote, Live Textile Tickers, Legacy SWIFT Comparison,
+ * Altana Session-Key Policy Guard & Multi-Corridor Batch Payroll Engine.
  */
 
 import {
+  ALTANA_CELO_CONFIG,
   CELO_PROTOCOLS,
   DEFAULT_PAYOUT_WALLET,
   encodeErc20TransferCalldata,
   resolveToken,
 } from "./celo-rpc.mjs";
 import { appendDataSuffix } from "./erc8021.mjs";
+import {
+  TEXTILE_CORRIDOR_META,
+  buildRipioRampUrl,
+  buildTextileRfqRequest,
+} from "./textile-fx.mjs";
 
 export const DEFAULT_ATTRIBUTION_CODE = "celo_649f522e1955";
 
@@ -16,17 +23,17 @@ export const DEFAULT_ATTRIBUTION_CODE = "celo_649f522e1955";
 export const FALLBACK_USD_RATES = {
   USD: 1.0,
   EUR: 0.945,
-  NGN: 1650.0,
-  IDR: 15950.0,
-  BRL: 5.77,
-  ARS: 1600.69,
-  MXN: 20.45,
-  COP: 4380.0,
+  NGN: 1452.0,
+  IDR: 18485.0,
+  BRL: 5.7,
+  ARS: 1743.5,
+  MXN: 19.79,
+  COP: 3545.45,
   KES: 129.2,
   PHP: 58.9,
 };
 
-/** Typical corridor spread in basis points (100 bps = 1%). */
+/** Typical corridor spread in basis points (100 bps = 1%) used when Textile live bid is absent. */
 export const CORRIDOR_SPREAD_BPS = {
   USD: 4,
   EUR: 12,
@@ -38,6 +45,62 @@ export const CORRIDOR_SPREAD_BPS = {
   IDR: 22,
   KES: 20,
   PHP: 22,
+};
+
+/** Legacy SWIFT/correspondent wire benchmark: ~3.8% FX markup + $25 wire fee per cross-border transfer. */
+export const LEGACY_SWIFT_BENCHMARK = {
+  fxMarkupBps: 380,
+  flatWireFeeUsd: 25,
+};
+
+/**
+ * Interactive demonstration payroll scenario (sample distributed studio contractors)
+ * illustrating end-to-end Textile FX routing + Altana session-key cap enforcement.
+ */
+export const DEFAULT_PAYROLL_SCENARIO = {
+  scenarioName: "Distributed Product Studio — Weekly Local-Currency Contractor Payouts (Simulation)",
+  treasuryAsset: "USD₮",
+  defaultSessionCapUsd: 1000,
+  defaultPeriod: "week",
+  defaultFeeCurrency: "USD₮",
+  items: [
+    {
+      id: "inv-2026-1201",
+      contractor: "Adaeze O. (Lagos, NG)",
+      role: "Frontend Engineer",
+      sellSymbol: "USD₮",
+      buySymbol: "cNGN",
+      sellAmountHuman: 320,
+      recipient: DEFAULT_PAYOUT_WALLET,
+    },
+    {
+      id: "inv-2026-1202",
+      contractor: "Mateo R. (Buenos Aires, AR)",
+      role: "Smart Contract QA",
+      sellSymbol: "USD₮",
+      buySymbol: "wARS",
+      sellAmountHuman: 280,
+      recipient: DEFAULT_PAYOUT_WALLET,
+    },
+    {
+      id: "inv-2026-1203",
+      contractor: "Camila S. (São Paulo, BR)",
+      role: "Product Designer",
+      sellSymbol: "USD₮",
+      buySymbol: "wBRL",
+      sellAmountHuman: 240,
+      recipient: DEFAULT_PAYOUT_WALLET,
+    },
+    {
+      id: "inv-2026-1204",
+      contractor: "Budi K. (Jakarta, ID)",
+      role: "Backend Indexing",
+      sellSymbol: "USD₮",
+      buySymbol: "IDRX",
+      sellAmountHuman: 210,
+      recipient: DEFAULT_PAYOUT_WALLET,
+    },
+  ],
 };
 
 export async function fetchLiveUsdRates({ timeoutMs = 8000, fetchImpl = fetch } = {}) {
@@ -87,8 +150,63 @@ export function formatAtomic(atomic, decimals, maxFractionDigits = 6) {
 }
 
 /**
+ * Generates an @altananetwork/sdk-compatible Celo Mainnet session policy manifest
+ * matching grantSession({ permissions: { calls, spend }, expiry }) + ERC-8021 appCode.
+ */
+export function buildAltanaSessionSpec({
+  spendCapUsd = 1000,
+  period = "week",
+  sellSymbol = "USD₮",
+  feeCurrency = "USD₮",
+  expiryDays = 7,
+  attributionCode = DEFAULT_ATTRIBUTION_CODE,
+  allowlist = [
+    CELO_PROTOCOLS.TEXTILE_LIMIT_ORDER_REACTOR,
+    CELO_PROTOCOLS.MENTO_BROKER_PROXY,
+    "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+    "0xcebA9300f2b948710d2653dD7B07f33A8B32118C",
+  ],
+  nowMs = Date.now(),
+} = {}) {
+  const sellToken = resolveToken(sellSymbol) ?? resolveToken("USD₮");
+  const feeToken = ALTANA_CELO_CONFIG.feeCurrencies.includes(feeCurrency) ? feeCurrency : "USD₮";
+  const capNum = Math.max(0, Number(spendCapUsd) || 0);
+  const limitAtomic = toAtomic(capNum.toFixed(Math.min(sellToken.decimals, 6)), sellToken.decimals);
+  const expiryUnix = Math.floor(nowMs / 1000) + Math.max(1, Number(expiryDays) || 7) * 86400;
+
+  return {
+    sdk: "@altananetwork/sdk",
+    chain: "CELO",
+    chainId: ALTANA_CELO_CONFIG.chainId,
+    relayUrl: ALTANA_CELO_CONFIG.relayUrl,
+    keyStore: ALTANA_CELO_CONFIG.keyStore,
+    keyStoreController: ALTANA_CELO_CONFIG.keyStoreController,
+    feeCurrency: feeToken,
+    appCode: [attributionCode, "novacorridor"],
+    wireAttributionOrder: ["altana", attributionCode, "novacorridor"],
+    grantSessionParams: {
+      chainId: ALTANA_CELO_CONFIG.chainId,
+      permissions: {
+        calls: allowlist.map((to) => ({ to })),
+        spend: [
+          {
+            token: sellToken.address,
+            symbol: sellToken.symbol,
+            limitAtomic: limitAtomic.toString(),
+            limitHuman: capNum,
+            period,
+          },
+        ],
+      },
+      expiry: expiryUnix,
+      expiryIso: new Date(expiryUnix * 1000).toISOString(),
+    },
+  };
+}
+
+/**
  * Evaluates an Altana Smart Agentic Wallet session-key policy before execution.
- * Mirrors Altana KeyStore constraints: spend cap per period, contract allowlist, and expiry.
+ * Mirrors Altana KeyStore constraints: spend cap per period, contract allowlist, expiry, and revocation.
  */
 export function evaluateAltanaSessionPolicy({
   usdAmount,
@@ -99,6 +217,7 @@ export function evaluateAltanaSessionPolicy({
   const amountNum = Number(usdAmount);
   const capUsd = Number(sessionPolicy.spendCapUsd ?? 500);
   const spentPeriodUsd = Number(sessionPolicy.spentInPeriodUsd ?? 0);
+  const revoked = Boolean(sessionPolicy.revoked);
   const expiresAtMs = sessionPolicy.expiresAtIso
     ? Date.parse(sessionPolicy.expiresAtIso)
     : nowMs + 7 * 24 * 3600 * 1000;
@@ -123,8 +242,10 @@ export function evaluateAltanaSessionPolicy({
   const withinSpendCap = validInputs && spentPeriodUsd + amountNum <= capUsd;
   const contractAllowed = validInputs && allowlist.includes(String(targetContract).toLowerCase());
   const sessionNotExpired = validInputs && nowMs < expiresAtMs;
+  const sessionActive = validInputs && !revoked;
   const reasons = [];
   if (!validInputs) reasons.push("INVALID_POLICY_INPUT");
+  if (validInputs && revoked) reasons.push("SESSION_REVOKED");
   if (validInputs && !withinSpendCap) reasons.push("SPEND_CAP_EXCEEDED");
   if (validInputs && !contractAllowed) reasons.push("CONTRACT_NOT_ALLOWLISTED");
   if (validInputs && !sessionNotExpired) reasons.push("SESSION_EXPIRED");
@@ -134,11 +255,12 @@ export function evaluateAltanaSessionPolicy({
     remainingCapUsd: validInputs ? Number(Math.max(0, capUsd - spentPeriodUsd).toFixed(4)) : 0,
     contractAllowed,
     sessionNotExpired,
+    sessionActive,
     expiresAtIso: Number.isFinite(expiresAtMs) ? new Date(expiresAtMs).toISOString() : null,
     reasons,
   };
   return {
-    approved: validInputs && withinSpendCap && contractAllowed && sessionNotExpired,
+    approved: validInputs && sessionActive && withinSpendCap && contractAllowed && sessionNotExpired,
     ...checks,
   };
 }
@@ -173,7 +295,8 @@ export function evaluateAltanaBatchPolicy(payments, sessionPolicy = {}, nowMs = 
 }
 
 /**
- * Computes a full corridor conversion + payout quote with ERC-8021 tagged calldata.
+ * Computes a full corridor conversion + payout quote with optional live Textile FX bid,
+ * legacy SWIFT cost comparison, Ripio off-ramp URL, Textile v2 RFQ payload, and ERC-8021 tagged calldata.
  */
 export function computeCorridorQuote({
   sellSymbol = "USD₮",
@@ -182,10 +305,12 @@ export function computeCorridorQuote({
   recipient = DEFAULT_PAYOUT_WALLET,
   usdRates = FALLBACK_USD_RATES,
   rateSource = "benchmark",
+  textileTickers = null,
   gasPriceWei = "202500000000", // ~202.5 Gwei
   celoUsdPrice = 0.85,
   attributionCode = DEFAULT_ATTRIBUTION_CODE,
   altanaSessionPolicy = {},
+  nowMs = Date.now(),
 }) {
   const sellToken = resolveToken(sellSymbol);
   const buyToken = resolveToken(buySymbol);
@@ -206,10 +331,40 @@ export function computeCorridorQuote({
     throw new Error(`Missing FX rate for ${sellToken.currency} or ${buyToken.currency}`);
   }
 
+  const isTextileCorridor =
+    sellToken.symbol === "USD₮" &&
+    Boolean(TEXTILE_CORRIDOR_META[buyToken.symbol]);
+
+  const textileTicker =
+    isTextileCorridor && textileTickers
+      ? textileTickers[buyToken.symbol] ??
+        textileTickers[TEXTILE_CORRIDOR_META[buyToken.symbol].tickerId] ??
+        null
+      : null;
+
   const usdNotional = sellNum / sellUsdRate;
-  const midMarketCrossRate = buyUsdRate / sellUsdRate; // buy per 1 sell
-  const spreadBps = CORRIDOR_SPREAD_BPS[buyToken.currency] ?? 25;
-  const executionRate = midMarketCrossRate * (1 - spreadBps / 10000);
+  const midMarketCrossRate = buyUsdRate / sellUsdRate;
+
+  let executionRate;
+  let spreadBps;
+  let pricingMode = "mid-minus-corridor-spread";
+  let effectiveRateSource = rateSource;
+  let liquidityStatus = isTextileCorridor ? "BENCHMARK_FALLBACK" : "MENTO_AMM";
+
+  if (textileTicker && Number(textileTicker.bid) > 0) {
+    executionRate = Number(textileTicker.bid);
+    const diffBps = Math.round(((midMarketCrossRate - executionRate) / midMarketCrossRate) * 10000);
+    spreadBps = Number.isFinite(diffBps) ? diffBps : 0;
+    pricingMode = "textile-live-bid";
+    effectiveRateSource = `Textile FX ${textileTicker.tickerId} live bid (net of fees)`;
+    liquidityStatus = "FILLABLE_NOW";
+  } else {
+    spreadBps = CORRIDOR_SPREAD_BPS[buyToken.currency] ?? 25;
+    executionRate = midMarketCrossRate * (1 - spreadBps / 10000);
+    if (textileTicker) {
+      liquidityStatus = textileTicker.liquidityStatus ?? "INDICATIVE_ONLY";
+    }
+  }
 
   const grossBuyHuman = sellNum * executionRate;
   const buyAtomic = toAtomic(grossBuyHuman.toFixed(Math.min(buyToken.decimals, 8)), buyToken.decimals);
@@ -221,9 +376,6 @@ export function computeCorridorQuote({
   const gasCostCelo = Number(gasCostWei) / 1e18;
   const gasCostUsd = gasCostCelo * celoUsdPrice;
 
-  const isTextileCorridor =
-    sellToken.symbol === "USD₮" &&
-    ["cNGN", "IDRX", "wBRL", "wARS", "wMXN", "wCOP"].includes(buyToken.symbol);
   const executionVenue = isTextileCorridor ? "Textile FX RFQ" : "Mento Broker";
   const settlementContract = isTextileCorridor
     ? CELO_PROTOCOLS.TEXTILE_LIMIT_ORDER_REACTOR
@@ -236,13 +388,47 @@ export function computeCorridorQuote({
     usdAmount: usdNotional,
     targetContract: settlementContract,
     sessionPolicy: altanaSessionPolicy,
+    nowMs,
   });
+
+  const spreadUsd = (usdNotional * Math.max(0, spreadBps)) / 10000;
+  const onchainAllInCostUsd = spreadUsd + gasCostUsd;
+  const swiftFxCostUsd = (usdNotional * LEGACY_SWIFT_BENCHMARK.fxMarkupBps) / 10000;
+  const swiftTotalCostUsd = swiftFxCostUsd + LEGACY_SWIFT_BENCHMARK.flatWireFeeUsd;
+  const estimatedSavingsVsSwiftUsd = Math.max(0, swiftTotalCostUsd - onchainAllInCostUsd);
+
+  const buyHumanFormatted = Number(formatAtomic(buyAtomic, buyToken.decimals, 6));
+  const ripioRampUrl = buildRipioRampUrl({
+    buySymbol: buyToken.symbol,
+    humanAmount: buyHumanFormatted,
+    recipient,
+  });
+  const textileRfqRequest = isTextileCorridor
+    ? buildTextileRfqRequest({
+        sellSymbol: sellToken.symbol,
+        buySymbol: buyToken.symbol,
+        sellAmountAtomic: sellAtomic.toString(),
+        taker: recipient,
+        attributionCode,
+      })
+    : null;
 
   return {
     corridor: `${sellToken.symbol}->${buyToken.symbol}`,
     executionVenue,
     settlementContract,
-    rateSource,
+    rateSource: effectiveRateSource,
+    pricingMode,
+    liquidityStatus,
+    textileTicker: textileTicker
+      ? {
+          tickerId: textileTicker.tickerId,
+          bid: textileTicker.bid,
+          ask: textileTicker.ask,
+          lastPrice: textileTicker.lastPrice,
+          baseVolume24h: textileTicker.baseVolume24h,
+        }
+      : null,
     sellToken: {
       symbol: sellToken.symbol,
       address: sellToken.address,
@@ -254,7 +440,7 @@ export function computeCorridorQuote({
       symbol: buyToken.symbol,
       address: buyToken.address,
       decimals: buyToken.decimals,
-      amountHuman: Number(formatAtomic(buyAtomic, buyToken.decimals, 6)),
+      amountHuman: buyHumanFormatted,
       amountAtomic: buyAtomic.toString(),
     },
     fx: {
@@ -262,7 +448,7 @@ export function computeCorridorQuote({
       midMarketCrossRate: Number(midMarketCrossRate.toFixed(6)),
       executionRate: Number(executionRate.toFixed(6)),
       spreadBps,
-      spreadUsd: Number(((usdNotional * spreadBps) / 10000).toFixed(4)),
+      spreadUsd: Number(spreadUsd.toFixed(4)),
     },
     gas: {
       estimatedGasUnits: estimatedGasUnits.toString(),
@@ -270,12 +456,105 @@ export function computeCorridorQuote({
       gasCostCelo: Number(gasCostCelo.toFixed(6)),
       gasCostUsd: Number(gasCostUsd.toFixed(6)),
     },
+    legacyBankComparison: {
+      swiftTotalCostUsd: Number(swiftTotalCostUsd.toFixed(2)),
+      onchainAllInCostUsd: Number(onchainAllInCostUsd.toFixed(4)),
+      estimatedSavingsUsd: Number(estimatedSavingsVsSwiftUsd.toFixed(2)),
+    },
     payout: {
       recipient,
       attributionCode,
       rawCalldata: rawTransferCalldata,
       erc8021TaggedCalldata: taggedCalldata,
+      ripioRampUrl,
     },
+    textileRfqRequest,
     altanaPolicy,
+  };
+}
+
+/**
+ * Plans and evaluates a full multi-corridor contractor payroll batch under a single
+ * Altana session-key policy with cumulative period spend tracking and audit trail.
+ */
+export function planPayrollBatch({
+  items = DEFAULT_PAYROLL_SCENARIO.items,
+  usdRates = FALLBACK_USD_RATES,
+  rateSource = "benchmark",
+  textileTickers = null,
+  gasPriceWei = "202500000000",
+  attributionCode = DEFAULT_ATTRIBUTION_CODE,
+  altanaSessionPolicy = { spendCapUsd: 1000, spentInPeriodUsd: 0 },
+  feeCurrency = "USD₮",
+  nowMs = Date.now(),
+} = {}) {
+  let cumulativeSpentUsd = Number(altanaSessionPolicy.spentInPeriodUsd ?? 0);
+  const capUsd = Number(altanaSessionPolicy.spendCapUsd ?? 1000);
+  const plannedItems = [];
+  let totalRequestedUsd = 0;
+  let totalApprovedUsd = 0;
+  let totalSwiftSavingsUsd = 0;
+  let totalGasUsd = 0;
+
+  for (const item of items) {
+    const quote = computeCorridorQuote({
+      sellSymbol: item.sellSymbol ?? "USD₮",
+      buySymbol: item.buySymbol,
+      sellAmountHuman: item.sellAmountHuman,
+      recipient: item.recipient ?? DEFAULT_PAYOUT_WALLET,
+      usdRates,
+      rateSource,
+      textileTickers,
+      gasPriceWei,
+      attributionCode,
+      altanaSessionPolicy: {
+        ...altanaSessionPolicy,
+        spentInPeriodUsd: cumulativeSpentUsd,
+      },
+      nowMs,
+    });
+    totalRequestedUsd += quote.fx.usdNotional;
+    if (quote.altanaPolicy.approved) {
+      cumulativeSpentUsd = Number((cumulativeSpentUsd + quote.fx.usdNotional).toFixed(6));
+      totalApprovedUsd += quote.fx.usdNotional;
+      totalSwiftSavingsUsd += quote.legacyBankComparison.estimatedSavingsUsd;
+      totalGasUsd += quote.gas.gasCostUsd;
+    }
+    plannedItems.push({
+      id: item.id,
+      contractor: item.contractor,
+      role: item.role ?? "",
+      quote,
+      cumulativeSpentAfterUsd: Number(cumulativeSpentUsd.toFixed(4)),
+    });
+  }
+
+  const approvedCount = plannedItems.filter((p) => p.quote.altanaPolicy.approved).length;
+  const blockedCount = plannedItems.length - approvedCount;
+
+  return {
+    generatedAt: new Date(nowMs).toISOString(),
+    attributionCode,
+    altanaSessionSpec: buildAltanaSessionSpec({
+      spendCapUsd: capUsd,
+      period: altanaSessionPolicy.period ?? "week",
+      feeCurrency,
+      attributionCode,
+      nowMs,
+    }),
+    summary: {
+      totalItems: plannedItems.length,
+      approvedCount,
+      blockedCount,
+      revoked: Boolean(altanaSessionPolicy.revoked),
+      sessionCapUsd: capUsd,
+      totalRequestedUsd: Number(totalRequestedUsd.toFixed(2)),
+      totalApprovedUsd: Number(totalApprovedUsd.toFixed(2)),
+      remainingCapUsd: Number(Math.max(0, capUsd - cumulativeSpentUsd).toFixed(2)),
+      utilizationPct: capUsd > 0 ? Number(Math.min(100, (cumulativeSpentUsd / capUsd) * 100).toFixed(1)) : 0,
+      totalGasUsd: Number(totalGasUsd.toFixed(6)),
+      totalSavingsVsSwiftUsd: Number(totalSwiftSavingsUsd.toFixed(2)),
+    },
+    items: plannedItems,
   };
 }

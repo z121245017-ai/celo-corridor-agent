@@ -3,23 +3,30 @@
  * Spec: https://eips.ethereum.org/EIPS/eip-8004#registration-v1
  */
 
-import { CELO_CAIP2, CELO_PROTOCOLS, DEFAULT_PAYOUT_WALLET, isValidAddress } from "./celo-rpc.mjs";
+import {
+  ALTANA_CELO_CONFIG,
+  CELO_CAIP2,
+  CELO_PROTOCOLS,
+  DEFAULT_PAYOUT_WALLET,
+  LIVE_AGENT_PROOF,
+  isValidAddress,
+} from "./celo-rpc.mjs";
 
 export const ERC8004_REGISTRATION_TYPE = "https://eips.ethereum.org/EIPS/eip-8004#registration-v1";
 
 export function buildNovaCorridorManifest({
-  agentId = 10155,
+  agentId = LIVE_AGENT_PROOF.agentId,
   pagesBaseUrl = "https://z121245017-ai.github.io/celo-corridor-agent",
   mcpEndpoint = "https://novacraft-x402-api-981337528602.us-central1.run.app/mcp",
   payoutWallet = DEFAULT_PAYOUT_WALLET,
-  attributionCode = "celo_649f522e1955",
+  attributionCode = LIVE_AGENT_PROOF.builderTag,
 } = {}) {
   return {
     type: ERC8004_REGISTRATION_TYPE,
     name: "NovaCorridor",
     description:
-      "Autonomous Celo Mainnet FX Corridor, Counterparty Risk Preflight, Altana Policy Guard, and x402 Settlement Agent for emerging-market stablecoin payouts.",
-    version: "1.0.0",
+      "Autonomous Celo Mainnet FX Corridor, Multi-Currency Contractor Payroll, Counterparty Risk Preflight, Altana Session-Key Policy Guard, and x402 Settlement Agent.",
+    version: "2.0.0",
     image: `${pagesBaseUrl}/icon.svg`,
     url: pagesBaseUrl,
     active: true,
@@ -32,13 +39,16 @@ export function buildNovaCorridorManifest({
       pushNotifications: false,
       erc8021Attribution: true,
       altanaSessionGuard: true,
+      altanaKeyStore: ALTANA_CELO_CONFIG.keyStore,
+      textileFxTickers: true,
+      ripioOffRampLinks: true,
       corridors: ["cNGN", "IDRX", "wBRL", "wARS", "wMXN", "wCOP", "KESm", "EURm", "BRLm", "PHPm"],
     },
     services: [
       {
         name: "web",
         endpoint: pagesBaseUrl,
-        version: "1.0.0",
+        version: "2.0.0",
       },
       {
         name: "MCP",
@@ -50,6 +60,16 @@ export function buildNovaCorridorManifest({
         name: "x402",
         endpoint: "https://api.x402.celo.org",
         version: "2",
+      },
+      {
+        name: "textile-fx",
+        endpoint: "https://api.textilecredit.com/tickers",
+        version: "2",
+      },
+      {
+        name: "altana-relay",
+        endpoint: ALTANA_CELO_CONFIG.relayUrl,
+        version: "1",
       },
       {
         name: "wallet",
@@ -67,6 +87,11 @@ export function buildNovaCorridorManifest({
     attribution: {
       standard: "ERC-8021",
       code: attributionCode,
+    },
+    onchainProof: {
+      mintTxHash: LIVE_AGENT_PROOF.mintTxHash,
+      mintBlock: LIVE_AGENT_PROOF.mintBlock,
+      agentWallet: LIVE_AGENT_PROOF.agentWallet,
     },
   };
 }

@@ -2,17 +2,25 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  FALLBACK_TEXTILE_TICKERS,
+  FALLBACK_USD_RATES,
+  buildAltanaSessionSpec,
   buildNovaCorridorManifest,
   computeCorridorQuote,
   fetchLiveUsdRates,
+  fetchTextileLiveTickers,
   fromDataSuffix,
   getNetworkSnapshot,
+  planPayrollBatch,
   runRiskPreflight,
   toDataSuffix,
   validateErc8004Manifest,
 } from "./index.mjs";
 
-const [, , cmd, ...args] = process.argv;
+const rawArgs = process.argv.slice(2);
+const offline = rawArgs.includes("--offline");
+const args = rawArgs.filter((a) => a !== "--offline");
+const [cmd, ...rest] = args;
 
 async function main() {
   switch (cmd) {
@@ -21,9 +29,26 @@ async function main() {
       console.log(JSON.stringify(snap, null, 2));
       break;
     }
+    case "tickers": {
+      const tickers = offline
+        ? { source: "offline-snapshot", isLive: false, celoCorridors: FALLBACK_TEXTILE_TICKERS }
+        : await fetchTextileLiveTickers();
+      console.log(JSON.stringify(tickers, null, 2));
+      break;
+    }
     case "quote": {
-      const [sell = "USD₮", buy = "cNGN", amount = "250", recipient] = args;
-      const [net, fx] = await Promise.all([getNetworkSnapshot(), fetchLiveUsdRates()]);
+      const [sell = "USD₮", buy = "cNGN", amount = "250", recipient] = rest;
+      const [net, fx, textile] = offline
+        ? [
+            { gasPriceWei: "202500000000" },
+            { rates: FALLBACK_USD_RATES, source: "offline-benchmark" },
+            { celoCorridors: FALLBACK_TEXTILE_TICKERS },
+          ]
+        : await Promise.all([
+            getNetworkSnapshot().catch(() => ({ gasPriceWei: "202500000000" })),
+            fetchLiveUsdRates(),
+            fetchTextileLiveTickers(),
+          ]);
       const quote = computeCorridorQuote({
         sellSymbol: sell,
         buySymbol: buy,
@@ -31,30 +56,62 @@ async function main() {
         ...(recipient ? { recipient } : {}),
         usdRates: fx.rates,
         rateSource: fx.source,
+        textileTickers: textile.celoCorridors,
         gasPriceWei: net.gasPriceWei,
       });
       console.log(JSON.stringify(quote, null, 2));
       break;
     }
+    case "payroll": {
+      const capUsd = Number(rest[0] ?? 1000);
+      const revoked = rest.includes("--revoked");
+      const [net, fx, textile] = offline
+        ? [
+            { gasPriceWei: "202500000000" },
+            { rates: FALLBACK_USD_RATES, source: "offline-benchmark" },
+            { celoCorridors: FALLBACK_TEXTILE_TICKERS },
+          ]
+        : await Promise.all([
+            getNetworkSnapshot().catch(() => ({ gasPriceWei: "202500000000" })),
+            fetchLiveUsdRates(),
+            fetchTextileLiveTickers(),
+          ]);
+      const plan = planPayrollBatch({
+        usdRates: fx.rates,
+        rateSource: fx.source,
+        textileTickers: textile.celoCorridors,
+        gasPriceWei: net.gasPriceWei,
+        altanaSessionPolicy: { spendCapUsd: capUsd, spentInPeriodUsd: 0, revoked },
+      });
+      console.log(JSON.stringify(plan, null, 2));
+      break;
+    }
+    case "altana-policy": {
+      const capUsd = Number(rest[0] ?? 1000);
+      const period = rest[1] ?? "week";
+      const feeCurrency = rest[2] ?? "USD₮";
+      console.log(JSON.stringify(buildAltanaSessionSpec({ spendCapUsd: capUsd, period, feeCurrency }), null, 2));
+      break;
+    }
     case "preflight": {
-      const [addr = "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e"] = args;
+      const [addr = "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e"] = rest;
       const report = await runRiskPreflight(addr);
       console.log(JSON.stringify(report, null, 2));
       break;
     }
     case "encode-8021": {
-      const codes = args.length ? args : ["celo_649f522e1955"];
+      const codes = rest.length ? rest : ["celo_649f522e1955"];
       console.log(JSON.stringify({ codes, suffix: toDataSuffix(codes) }, null, 2));
       break;
     }
     case "decode-8021": {
-      const [hex] = args;
+      const [hex] = rest;
       console.log(JSON.stringify(fromDataSuffix(hex), null, 2));
       break;
     }
     case "validate-8004": {
-      const filePath = args[0]
-        ? path.resolve(args[0])
+      const filePath = rest[0]
+        ? path.resolve(rest[0])
         : path.resolve(process.cwd(), "docs/.well-known/agent-card.json");
       const doc = fs.existsSync(filePath)
         ? JSON.parse(fs.readFileSync(filePath, "utf8"))
@@ -66,7 +123,10 @@ async function main() {
       console.log(`NovaCorridor CLI (Celo Mainnet eip155:42220)
 Usage:
   node src/cli.mjs status
-  node src/cli.mjs quote [sell=USD₮] [buy=cNGN] [amount=250] [recipient]
+  node src/cli.mjs tickers [--offline]
+  node src/cli.mjs quote [sell=USD₮] [buy=cNGN] [amount=250] [recipient] [--offline]
+  node src/cli.mjs payroll [sessionCapUsd=1000] [--revoked] [--offline]
+  node src/cli.mjs altana-policy [capUsd=1000] [period=week] [feeCurrency=USD₮]
   node src/cli.mjs preflight [address]
   node src/cli.mjs encode-8021 [code...]
   node src/cli.mjs decode-8021 <calldataHex>

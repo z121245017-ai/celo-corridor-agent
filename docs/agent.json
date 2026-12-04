@@ -1,8 +1,8 @@
 {
   "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
   "name": "NovaCorridor",
-  "description": "Autonomous Celo Mainnet FX Corridor, Counterparty Risk Preflight, Altana Policy Guard, and x402 Settlement Agent for emerging-market stablecoin payouts.",
-  "version": "1.0.0",
+  "description": "Autonomous Celo Mainnet FX Corridor, Multi-Currency Contractor Payroll, Counterparty Risk Preflight, Altana Session-Key Policy Guard, and x402 Settlement Agent.",
+  "version": "2.0.0",
   "image": "https://z121245017-ai.github.io/celo-corridor-agent/icon.svg",
   "url": "https://z121245017-ai.github.io/celo-corridor-agent",
   "active": true,
@@ -15,24 +15,51 @@
     "pushNotifications": false,
     "erc8021Attribution": true,
     "altanaSessionGuard": true,
-    "corridors": ["cNGN", "IDRX", "wBRL", "wARS", "wMXN", "wCOP", "KESm", "EURm", "BRLm", "PHPm"]
+    "altanaKeyStore": "0x83b30935f36d6ccf9B1ec3b5E47F2866b97cd27c",
+    "textileFxTickers": true,
+    "ripioOffRampLinks": true,
+    "corridors": [
+      "cNGN",
+      "IDRX",
+      "wBRL",
+      "wARS",
+      "wMXN",
+      "wCOP",
+      "KESm",
+      "EURm",
+      "BRLm",
+      "PHPm"
+    ]
   },
   "services": [
     {
       "name": "web",
       "endpoint": "https://z121245017-ai.github.io/celo-corridor-agent",
-      "version": "1.0.0"
+      "version": "2.0.0"
     },
     {
       "name": "MCP",
       "endpoint": "https://novacraft-x402-api-981337528602.us-central1.run.app/mcp",
       "version": "2025-06-18",
-      "skills": ["token-risk-brief", "solidity-triage"]
+      "skills": [
+        "token-risk-brief",
+        "solidity-triage"
+      ]
     },
     {
       "name": "x402",
       "endpoint": "https://api.x402.celo.org",
       "version": "2"
+    },
+    {
+      "name": "textile-fx",
+      "endpoint": "https://api.textilecredit.com/tickers",
+      "version": "2"
+    },
+    {
+      "name": "altana-relay",
+      "endpoint": "https://relay.altana.network",
+      "version": "1"
     },
     {
       "name": "wallet",
@@ -45,10 +72,18 @@
       "agentRegistry": "eip155:42220:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"
     }
   ],
-  "supportedTrust": ["reputation", "crypto-economic"],
+  "supportedTrust": [
+    "reputation",
+    "crypto-economic"
+  ],
   "x402Support": true,
   "attribution": {
     "standard": "ERC-8021",
     "code": "celo_649f522e1955"
+  },
+  "onchainProof": {
+    "mintTxHash": "0xa918b0042a06e857e03dfe5acabb499b282f4de6e7d69ac94247049ea1a87a42",
+    "mintBlock": 83864504,
+    "agentWallet": "0xEcA8Ac4BE10da6977f19Dc7D85Bb5951914B97B5"
   }
 }

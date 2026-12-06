@@ -26,7 +26,7 @@ export function buildNovaCorridorManifest({
     name: "NovaCorridor",
     description:
       "Autonomous Celo Mainnet FX Corridor, Multi-Currency Contractor Payroll, Counterparty Risk Preflight, Altana Session-Key Policy Guard, and x402 Settlement Agent.",
-    version: "2.0.0",
+    version: "2.1.0",
     image: `${pagesBaseUrl}/icon.svg`,
     url: pagesBaseUrl,
     active: true,
@@ -41,14 +41,16 @@ export function buildNovaCorridorManifest({
       altanaSessionGuard: true,
       altanaKeyStore: ALTANA_CELO_CONFIG.keyStore,
       textileFxTickers: true,
+      usdcNgnTextileCorridor: true,
       ripioOffRampLinks: true,
+      tamperEvidentAuditReceipts: true,
       corridors: ["cNGN", "IDRX", "wBRL", "wARS", "wMXN", "wCOP", "KESm", "EURm", "BRLm", "PHPm"],
     },
     services: [
       {
         name: "web",
         endpoint: pagesBaseUrl,
-        version: "2.0.0",
+        version: "2.1.0",
       },
       {
         name: "MCP",

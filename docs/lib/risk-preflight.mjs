@@ -65,7 +65,17 @@ export async function probeCloudRunX402PaymentGate(
         accepts: [
           {
             scheme: "exact",
+            network: "eip155:42220",
+            asset: "0xcebA9300f2b948710d2653dD7B07f33A8B32118C",
+            facilitator: "https://api.x402.celo.org",
+            amount: "20000",
+            payTo: "0x445F7447532d3e9300194E289C7C023A5f3CFc9E",
+          },
+          {
+            scheme: "exact",
             network: "eip155:8453",
+            asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            facilitator: "https://facilitator.payai.network",
             amount: "20000",
             payTo: "0x445F7447532d3e9300194E289C7C023A5f3CFc9E",
           },

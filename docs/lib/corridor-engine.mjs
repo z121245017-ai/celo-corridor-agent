@@ -10,11 +10,13 @@ import {
   encodeErc20TransferCalldata,
   resolveToken,
 } from "./celo-rpc.mjs";
-import { appendDataSuffix } from "./erc8021.mjs";
+import { appendDataSuffix, sha256Hex } from "./erc8021.mjs";
 import {
   TEXTILE_CORRIDOR_META,
   buildRipioRampUrl,
   buildTextileRfqRequest,
+  getCorridorFallbackRail,
+  resolveTextileTickerId,
 } from "./textile-fx.mjs";
 
 export const DEFAULT_ATTRIBUTION_CODE = "celo_649f522e1955";
@@ -270,13 +272,18 @@ export function evaluateAltanaSessionPolicy({
  * tracking cumulative period spend so later payouts cannot exceed the period cap.
  */
 export function evaluateAltanaBatchPolicy(payments, sessionPolicy = {}, nowMs = Date.now()) {
-  let cumulativeSpentUsd = Number(sessionPolicy.spentInPeriodUsd ?? 0);
+  const initialSpent = Number(sessionPolicy.spentInPeriodUsd ?? 0);
+  const capUsd = Number(sessionPolicy.spendCapUsd ?? 500);
+  const validHeader = Number.isFinite(initialSpent) && initialSpent >= 0 && Number.isFinite(capUsd) && capUsd >= 0;
+  let cumulativeSpentUsd = validHeader ? initialSpent : 0;
   const decisions = [];
   for (const item of payments) {
     const decision = evaluateAltanaSessionPolicy({
       usdAmount: item.usdAmount,
       targetContract: item.targetContract,
-      sessionPolicy: { ...sessionPolicy, spentInPeriodUsd: cumulativeSpentUsd },
+      sessionPolicy: validHeader
+        ? { ...sessionPolicy, spentInPeriodUsd: cumulativeSpentUsd }
+        : { ...sessionPolicy, spendCapUsd: -1 },
       nowMs,
     });
     if (decision.approved) {
@@ -284,12 +291,11 @@ export function evaluateAltanaBatchPolicy(payments, sessionPolicy = {}, nowMs = 
     }
     decisions.push({ ...item, decision, cumulativeSpentAfterUsd: cumulativeSpentUsd });
   }
-  const capUsd = Number(sessionPolicy.spendCapUsd ?? 500);
   return {
     approvedCount: decisions.filter((d) => d.decision.approved).length,
     blockedCount: decisions.filter((d) => !d.decision.approved).length,
-    totalApprovedUsd: Number((cumulativeSpentUsd - Number(sessionPolicy.spentInPeriodUsd ?? 0)).toFixed(4)),
-    remainingCapUsd: Number(Math.max(0, capUsd - cumulativeSpentUsd).toFixed(4)),
+    totalApprovedUsd: validHeader ? Number((cumulativeSpentUsd - initialSpent).toFixed(4)) : 0,
+    remainingCapUsd: validHeader ? Number(Math.max(0, capUsd - cumulativeSpentUsd).toFixed(4)) : 0,
     decisions,
   };
 }
@@ -310,6 +316,7 @@ export function computeCorridorQuote({
   celoUsdPrice = 0.85,
   attributionCode = DEFAULT_ATTRIBUTION_CODE,
   altanaSessionPolicy = {},
+  targetContractOverride = null,
   nowMs = Date.now(),
 }) {
   const sellToken = resolveToken(sellSymbol);
@@ -331,14 +338,13 @@ export function computeCorridorQuote({
     throw new Error(`Missing FX rate for ${sellToken.currency} or ${buyToken.currency}`);
   }
 
-  const isTextileCorridor =
-    sellToken.symbol === "USD₮" &&
-    Boolean(TEXTILE_CORRIDOR_META[buyToken.symbol]);
+  const textileTickerId = resolveTextileTickerId(sellToken.symbol, buyToken.symbol);
+  const isTextileCorridor = Boolean(textileTickerId);
 
   const textileTicker =
     isTextileCorridor && textileTickers
-      ? textileTickers[buyToken.symbol] ??
-        textileTickers[TEXTILE_CORRIDOR_META[buyToken.symbol].tickerId] ??
+      ? textileTickers[textileTickerId] ??
+        (sellToken.symbol === "USD₮" ? textileTickers[buyToken.symbol] : null) ??
         null
       : null;
 
@@ -377,9 +383,10 @@ export function computeCorridorQuote({
   const gasCostUsd = gasCostCelo * celoUsdPrice;
 
   const executionVenue = isTextileCorridor ? "Textile FX RFQ" : "Mento Broker";
-  const settlementContract = isTextileCorridor
-    ? CELO_PROTOCOLS.TEXTILE_LIMIT_ORDER_REACTOR
-    : CELO_PROTOCOLS.MENTO_BROKER_PROXY;
+  const settlementContract =
+    targetContractOverride ||
+    (isTextileCorridor ? CELO_PROTOCOLS.TEXTILE_LIMIT_ORDER_REACTOR : CELO_PROTOCOLS.MENTO_BROKER_PROXY);
+  const fallbackRail = isTextileCorridor ? getCorridorFallbackRail(buyToken.symbol, liquidityStatus) : null;
 
   const rawTransferCalldata = encodeErc20TransferCalldata(recipient, buyAtomic);
   const taggedCalldata = appendDataSuffix(rawTransferCalldata, attributionCode);
@@ -420,6 +427,7 @@ export function computeCorridorQuote({
     rateSource: effectiveRateSource,
     pricingMode,
     liquidityStatus,
+    fallbackRail,
     textileTicker: textileTicker
       ? {
           tickerId: textileTicker.tickerId,
@@ -511,6 +519,7 @@ export function planPayrollBatch({
         ...altanaSessionPolicy,
         spentInPeriodUsd: cumulativeSpentUsd,
       },
+      targetContractOverride: item.targetContractOverride ?? null,
       nowMs,
     });
     totalRequestedUsd += quote.fx.usdNotional;
@@ -532,7 +541,8 @@ export function planPayrollBatch({
   const approvedCount = plannedItems.filter((p) => p.quote.altanaPolicy.approved).length;
   const blockedCount = plannedItems.length - approvedCount;
 
-  return {
+  const basePlan = {
+    schemaVersion: "novacorridor.payroll-audit.v1",
     generatedAt: new Date(nowMs).toISOString(),
     attributionCode,
     altanaSessionSpec: buildAltanaSessionSpec({
@@ -547,14 +557,62 @@ export function planPayrollBatch({
       approvedCount,
       blockedCount,
       revoked: Boolean(altanaSessionPolicy.revoked),
-      sessionCapUsd: capUsd,
+      expired: Boolean(
+        altanaSessionPolicy.expiresAtIso &&
+          Number.isFinite(Date.parse(altanaSessionPolicy.expiresAtIso)) &&
+          nowMs >= Date.parse(altanaSessionPolicy.expiresAtIso),
+      ),
+      sessionCapUsd: Number.isFinite(capUsd) ? Math.max(0, capUsd) : 0,
       totalRequestedUsd: Number(totalRequestedUsd.toFixed(2)),
       totalApprovedUsd: Number(totalApprovedUsd.toFixed(2)),
-      remainingCapUsd: Number(Math.max(0, capUsd - cumulativeSpentUsd).toFixed(2)),
-      utilizationPct: capUsd > 0 ? Number(Math.min(100, (cumulativeSpentUsd / capUsd) * 100).toFixed(1)) : 0,
+      remainingCapUsd: Number.isFinite(capUsd) ? Number(Math.max(0, capUsd - cumulativeSpentUsd).toFixed(2)) : 0,
+      utilizationPct:
+        Number.isFinite(capUsd) && capUsd > 0 ? Number(Math.min(100, (cumulativeSpentUsd / capUsd) * 100).toFixed(1)) : 0,
       totalGasUsd: Number(totalGasUsd.toFixed(6)),
       totalSavingsVsSwiftUsd: Number(totalSwiftSavingsUsd.toFixed(2)),
     },
     items: plannedItems,
+  };
+
+  return {
+    auditDigest: `sha256:${computePayrollAuditDigest(basePlan)}`,
+    ...basePlan,
+  };
+}
+
+/** Computes a deterministic SHA-256 hex digest over the canonical payroll audit receipt. */
+export function computePayrollAuditDigest(plan) {
+  const canonical = {
+    schemaVersion: plan.schemaVersion ?? "novacorridor.payroll-audit.v1",
+    generatedAt: plan.generatedAt,
+    attributionCode: plan.attributionCode,
+    summary: plan.summary,
+    items: (plan.items ?? []).map((it) => ({
+      id: it.id,
+      contractor: it.contractor,
+      corridor: it.quote?.corridor,
+      settlementContract: it.quote?.settlementContract,
+      sellAmountAtomic: it.quote?.sellToken?.amountAtomic,
+      buyAmountAtomic: it.quote?.buyToken?.amountAtomic,
+      approved: it.quote?.altanaPolicy?.approved,
+      reasons: it.quote?.altanaPolicy?.reasons,
+      erc8021TaggedCalldata: it.quote?.payout?.erc8021TaggedCalldata,
+    })),
+  };
+  return sha256Hex(JSON.stringify(canonical));
+}
+
+/** Deterministically verifies a downloaded payroll audit receipt against its SHA-256 digest. */
+export function verifyPayrollAuditReceipt(receipt) {
+  if (!receipt || typeof receipt !== "object" || typeof receipt.auditDigest !== "string") {
+    return { valid: false, expectedDigest: null, actualDigest: null, reason: "MISSING_AUDIT_DIGEST" };
+  }
+  const actualDigest = `sha256:${computePayrollAuditDigest(receipt)}`;
+  const valid = receipt.auditDigest === actualDigest;
+  return {
+    valid,
+    expectedDigest: receipt.auditDigest,
+    actualDigest,
+    reason: valid ? "OK" : "DIGEST_MISMATCH",
   };
 }

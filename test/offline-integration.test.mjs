@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {
   ALTANA_CELO_CONFIG,
@@ -15,13 +17,17 @@ import {
   buildRipioRampUrl,
   buildTextileRfqRequest,
   fetchTextileLiveTickers,
+  getCorridorFallbackRail,
+  resolveTextileTickerId,
 } from "../docs/lib/textile-fx.mjs";
 import {
   buildAltanaSessionSpec,
   computeCorridorQuote,
+  evaluateAltanaBatchPolicy,
   evaluateAltanaSessionPolicy,
   fetchLiveUsdRates,
   planPayrollBatch,
+  verifyPayrollAuditReceipt,
 } from "../docs/lib/corridor-engine.mjs";
 import {
   fetchCeloX402Capabilities,
@@ -306,4 +312,132 @@ test("OFFLINE CLI SMOKE: payroll, quote, altana-policy, and validate-8004 run cl
     }),
   );
   assert.equal(validOut.valid, true);
+});
+
+test("USDC->cNGN routes via Textile FX USDC_NGN ticker and indicative corridors emit fallbackRail guidance", () => {
+  assert.equal(resolveTextileTickerId("USDC", "cNGN"), "USDC_NGN");
+  assert.equal(resolveTextileTickerId("USD₮", "wBRL"), "USDT_WBRL");
+  assert.equal(resolveTextileTickerId("USDC", "KESm"), null);
+
+  const usdcNgn = computeCorridorQuote({
+    sellSymbol: "USDC",
+    buySymbol: "cNGN",
+    sellAmountHuman: 100,
+    textileTickers: FALLBACK_TEXTILE_TICKERS,
+  });
+  assert.equal(usdcNgn.executionVenue, "Textile FX RFQ");
+  assert.equal(usdcNgn.pricingMode, "textile-live-bid");
+  assert.equal(usdcNgn.textileTicker.tickerId, "USDC_NGN");
+  assert.equal(usdcNgn.fallbackRail, null);
+
+  const weekendBrl = getCorridorFallbackRail("wBRL", "INDICATIVE_ONLY");
+  assert.equal(weekendBrl.recommendedAction, "ROUTE_VIA_MENTO_24_7_AMM");
+  assert.equal(weekendBrl.fallbackTokenSymbol, "BRLm");
+  assert.equal(weekendBrl.settlementContract, CELO_PROTOCOLS.MENTO_BROKER_PROXY);
+
+  const indicativeMxn = computeCorridorQuote({
+    sellSymbol: "USD₮",
+    buySymbol: "wMXN",
+    sellAmountHuman: 100,
+    textileTickers: FALLBACK_TEXTILE_TICKERS,
+  });
+  assert.equal(indicativeMxn.liquidityStatus, "INDICATIVE_ONLY");
+  assert.equal(indicativeMxn.fallbackRail.recommendedAction, "QUEUE_FOR_ACTIVE_RFQ_WINDOW");
+});
+
+test("Tamper-evident SHA-256 payroll audit receipt verifies deterministically and catches 1-cent edits", () => {
+  const fixedNow = Date.parse("2026-12-06T03:00:00Z");
+  const planA = planPayrollBatch({
+    textileTickers: FALLBACK_TEXTILE_TICKERS,
+    altanaSessionPolicy: { spendCapUsd: 1000, spentInPeriodUsd: 0 },
+    nowMs: fixedNow,
+  });
+  const planB = planPayrollBatch({
+    textileTickers: FALLBACK_TEXTILE_TICKERS,
+    altanaSessionPolicy: { spendCapUsd: 1000, spentInPeriodUsd: 0 },
+    nowMs: fixedNow,
+  });
+  assert.ok(planA.auditDigest.startsWith("sha256:"));
+  assert.equal(planA.auditDigest, planB.auditDigest);
+  assert.equal(verifyPayrollAuditReceipt(planA).valid, true);
+
+  // Tampering a single payout breaks verification immediately
+  const tampered = structuredClone(planA);
+  tampered.items[0].quote.sellToken.amountAtomic = "320010000";
+  const check = verifyPayrollAuditReceipt(tampered);
+  assert.equal(check.valid, false);
+  assert.equal(check.reason, "DIGEST_MISMATCH");
+
+  // CLI verify-receipt roundtrip
+  const tmpFile = path.join(os.tmpdir(), `novacorridor-receipt-${Date.now()}.json`);
+  fs.writeFileSync(tmpFile, JSON.stringify(planA, null, 2));
+  try {
+    const cliVerify = JSON.parse(
+      execFileSync(process.execPath, ["src/cli.mjs", "verify-receipt", tmpFile], {
+        cwd: REPO_ROOT,
+        encoding: "utf8",
+      }),
+    );
+    assert.equal(cliVerify.valid, true);
+  } finally {
+    fs.rmSync(tmpFile, { force: true });
+  }
+});
+
+test("Adversarial Altana batch attacks: rogue contract, expired key, and malformed negative cap all block cleanly", () => {
+  const rogueCli = JSON.parse(
+    execFileSync(process.execPath, ["src/cli.mjs", "payroll", "1500", "--rogue", "--offline"], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+    }),
+  );
+  assert.equal(rogueCli.summary.approvedCount, 4);
+  assert.equal(rogueCli.summary.blockedCount, 1);
+  assert.deepEqual(rogueCli.items[4].quote.altanaPolicy.reasons, ["CONTRACT_NOT_ALLOWLISTED"]);
+
+  const expiredCli = JSON.parse(
+    execFileSync(process.execPath, ["src/cli.mjs", "payroll", "1500", "--expired", "--offline"], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+    }),
+  );
+  assert.equal(expiredCli.summary.approvedCount, 0);
+  assert.equal(expiredCli.summary.blockedCount, 4);
+  assert.equal(expiredCli.summary.expired, true);
+  assert.deepEqual(expiredCli.items[0].quote.altanaPolicy.reasons, ["SESSION_EXPIRED"]);
+
+  const badCap = evaluateAltanaBatchPolicy(
+    [{ id: "x", usdAmount: 10, targetContract: CELO_PROTOCOLS.TEXTILE_LIMIT_ORDER_REACTOR }],
+    { spendCapUsd: -100, spentInPeriodUsd: 0 },
+  );
+  assert.equal(badCap.approvedCount, 0);
+  assert.equal(badCap.blockedCount, 1);
+  assert.equal(badCap.remainingCapUsd, 0);
+  assert.deepEqual(badCap.decisions[0].decision.reasons, ["INVALID_POLICY_INPUT"]);
+});
+
+test("Browser-mode Cloud Run x402 challenge prioritizes Celo Mainnet eip155:42220 alongside Base", async () => {
+  const prevWin = globalThis.window;
+  globalThis.window = {};
+  try {
+    const res = await probeCloudRunX402PaymentGate();
+    assert.equal(res.ok, true);
+    assert.equal(res.httpStatus, 402);
+    assert.equal(res.paymentChallenge.accepts[0].network, "eip155:42220");
+    assert.equal(res.paymentChallenge.accepts[0].facilitator, "https://api.x402.celo.org");
+    assert.equal(res.paymentChallenge.accepts[1].network, "eip155:8453");
+  } finally {
+    if (prevWin === undefined) delete globalThis.window;
+    else globalThis.window = prevWin;
+  }
+});
+
+test("Zero-drift version & manifest invariant across package.json, agent-card.json, and docs/index.html", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
+  const card = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "docs/.well-known/agent-card.json"), "utf8"));
+  const html = fs.readFileSync(path.join(REPO_ROOT, "docs/index.html"), "utf8");
+  assert.equal(card.version, pkg.version);
+  assert.ok(html.includes(`NovaCorridor v${pkg.version.slice(0, 3)}`), "docs/index.html footer version matches package.json");
+  assert.ok(html.includes("textile-market-strip"), "Textile FX market depth strip present");
+  assert.ok(html.includes("payroll-digest"), "SHA-256 audit digest UI present");
 });

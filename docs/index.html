@@ -283,6 +283,63 @@
     .handoff-cell { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
     .mono { font-family: var(--mono); }
     .muted-sm { color: var(--muted); font-size: 0.74rem; }
+    .guard-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 0 0 12px;
+      align-items: center;
+    }
+    .guard-bar .label-inline { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-right: 4px; }
+    button.chip-btn {
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    button.chip-btn:hover { border-color: var(--celo-green); }
+    button.chip-btn.active-warn { background: rgba(242, 107, 107, 0.18); border-color: rgba(242, 107, 107, 0.55); color: var(--danger); }
+    .digest-bar {
+      margin-top: 12px;
+      padding: 8px 12px;
+      background: #060b08;
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.75rem;
+    }
+    .digest-bar code { font-family: var(--mono); color: var(--celo-green); word-break: break-all; }
+    .market-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .market-tile {
+      cursor: pointer;
+      text-align: left;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: var(--text);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .market-tile:hover, .market-tile.selected { border-color: var(--celo-green); background: var(--surface-2); }
+    .market-tile .pair { font-family: var(--mono); font-size: 0.82rem; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+    .market-tile .rate { font-family: var(--mono); font-size: 0.86rem; margin-top: 4px; color: var(--celo-lime); }
+    .market-tile .meta { font-size: 0.7rem; color: var(--muted); margin-top: 3px; }
+    @media (max-width: 1060px) { .market-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .market-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
     pre.codebox {
       margin: 10px 0 0;
@@ -503,6 +560,14 @@
             </div>
           </div>
 
+          <div class="guard-bar" aria-label="Altana Adversarial Guardrail Tests">
+            <span class="label-inline">Altana Guardrail Tests:</span>
+            <button class="chip-btn" id="preset-normal-btn" type="button">Reset ($1,000 Cap)</button>
+            <button class="chip-btn" id="preset-tight-btn" type="button">Tighten Cap ($600)</button>
+            <button class="chip-btn" id="toggle-rogue-btn" type="button">+ Inject Rogue Contract</button>
+            <button class="chip-btn" id="toggle-expired-btn" type="button">Simulate Expired Key</button>
+          </div>
+
           <div class="table-wrap">
             <table class="payroll-table">
               <thead>
@@ -524,6 +589,10 @@
             <button class="secondary" id="export-payroll-btn" type="button">Download Audit Receipt (.json)</button>
             <span class="muted-sm" id="copy-toast"></span>
           </div>
+          <div class="digest-bar">
+            <span>Tamper-Evident Receipt Digest: <code id="payroll-digest">—</code></span>
+            <button class="mini-btn" id="copy-digest-btn" type="button">Copy SHA-256</button>
+          </div>
         </div>
 
         <div class="card">
@@ -535,6 +604,9 @@
             Non-custodial <code>grantSession()</code> policy bound to Celo Mainnet KeyStore <code>0x83b3…27c</code>, allowlisted strictly to Textile <code>LimitOrderReactor</code>, Mento <code>Broker</code>, <code>USD₮</code>, and <code>USDC</code>.
           </p>
           <div class="kv-list" id="altana-spec-kv"></div>
+          <div class="btn-row" style="margin-top:10px;">
+            <button class="mini-btn" id="copy-altana-spec-btn" type="button">Copy grantSession() JSON</button>
+          </div>
           <pre class="codebox" id="altana-spec-json">Loading session spec…</pre>
         </div>
       </div>
@@ -542,6 +614,7 @@
 
     <!-- TAB 2: Single Corridor & Textile RFQ -->
     <section class="panel" id="panel-corridor">
+      <div class="market-strip" id="textile-market-strip" aria-label="Textile FX Celo Corridors"></div>
       <div class="grid-2">
         <div class="card">
           <h2>Corridor Parameters &amp; Altana Guard</h2>
@@ -688,7 +761,7 @@
     </section>
 
     <footer>
-      <span>NovaCorridor v2.0 · Celo Mainnet (eip155:42220) · Textile FX · Altana KeyStore · ERC-8004 #10155</span>
+      <span>NovaCorridor v2.1 · Celo Mainnet (eip155:42220) · Textile FX · Altana KeyStore · ERC-8004 #10155</span>
       <span>
         <a href=".well-known/agent-card.json" target="_blank" rel="noopener">.well-known/agent-card.json</a> ·
         <a href="https://github.com/z121245017-ai/celo-corridor-agent" target="_blank" rel="noopener">GitHub Repo</a> ·
@@ -699,7 +772,7 @@
 
   <script type="module">
     import { CELO_TOKENS, getNetworkSnapshot } from "./lib/celo-rpc.mjs";
-    import { FALLBACK_TEXTILE_TICKERS, fetchTextileLiveTickers } from "./lib/textile-fx.mjs";
+    import { FALLBACK_TEXTILE_TICKERS, TEXTILE_CORRIDOR_META, fetchTextileLiveTickers } from "./lib/textile-fx.mjs";
     import { appendDataSuffix, codeFromRepo, fromDataSuffix, toDataSuffix } from "./lib/erc8021.mjs";
     import { buildNovaCorridorManifest, validateErc8004Manifest } from "./lib/erc8004.mjs";
     import {
@@ -718,6 +791,8 @@
       textileTickers: { ...FALLBACK_TEXTILE_TICKERS },
       textileSource: "snapshot (initializing)",
       payrollRevoked: false,
+      payrollExpired: false,
+      rogueInjected: false,
       payrollItems: DEFAULT_PAYROLL_SCENARIO.items.map((x) => ({ ...x })),
       lastPayrollPlan: null,
       lastQuoteCalldata: "",
@@ -763,8 +838,21 @@
       const period = document.getElementById("payroll-period").value;
       const feeCurrency = document.getElementById("payroll-fee-token").value;
 
+      const itemsForPlan = state.payrollItems.map((x) => ({ ...x }));
+      if (state.rogueInjected) {
+        itemsForPlan.push({
+          id: "inv-rogue-probe",
+          contractor: "Unallowlisted Router Probe (Attack Sim)",
+          role: "Altana Allowlist Test",
+          sellSymbol: "USD₮",
+          buySymbol: "cNGN",
+          sellAmountHuman: 50,
+          targetContractOverride: "0x000000000000000000000000000000000000dEaD",
+        });
+      }
+
       const plan = planPayrollBatch({
-        items: state.payrollItems,
+        items: itemsForPlan,
         usdRates: state.usdRates,
         rateSource: state.rateSource,
         textileTickers: state.textileTickers,
@@ -775,9 +863,18 @@
           spentInPeriodUsd: 0,
           period,
           revoked: state.payrollRevoked,
+          ...(state.payrollExpired ? { expiresAtIso: "2020-01-01T00:00:00Z" } : {}),
         },
       });
       state.lastPayrollPlan = plan;
+
+      const rogueBtn = document.getElementById("toggle-rogue-btn");
+      rogueBtn.textContent = state.rogueInjected ? "Remove Rogue Contract" : "+ Inject Rogue Contract";
+      rogueBtn.classList.toggle("active-warn", state.rogueInjected);
+      const expBtn = document.getElementById("toggle-expired-btn");
+      expBtn.textContent = state.payrollExpired ? "Restore Valid Expiry" : "Simulate Expired Key";
+      expBtn.classList.toggle("active-warn", state.payrollExpired);
+      document.getElementById("payroll-digest").textContent = plan.auditDigest;
 
       const s = plan.summary;
       const policyPill = document.getElementById("payroll-policy-pill");
@@ -787,6 +884,11 @@
         policyPill.className = "pill danger";
         revokeBtn.textContent = "Restore Active Session Key";
         revokeBtn.classList.add("revoked-active");
+      } else if (s.expired) {
+        policyPill.textContent = "SESSION EXPIRED (0 EXECUTABLE)";
+        policyPill.className = "pill danger";
+        revokeBtn.textContent = "Simulate 1-Tx Revoke Session";
+        revokeBtn.classList.remove("revoked-active");
       } else if (s.blockedCount > 0) {
         policyPill.textContent = `CAP GUARD ACTIVE (${s.blockedCount} BLOCKED)`;
         policyPill.className = "pill warn";
@@ -850,7 +952,11 @@
                 </div>
               </td>
               <td data-label="USD₮">
-                <input class="amt-input" data-row-idx="${idx}" type="number" min="10" step="10" value="${q.sellToken.amountHuman}" aria-label="USD amount for ${escapeHtml(row.contractor)}" />
+                ${
+                  idx < state.payrollItems.length
+                    ? `<input class="amt-input" data-row-idx="${idx}" type="number" min="10" step="10" value="${q.sellToken.amountHuman}" aria-label="USD amount for ${escapeHtml(row.contractor)}" />`
+                    : `<span class="mono">$${q.sellToken.amountHuman}</span>`
+                }
               </td>
               <td data-label="Local Payout" class="mono nowrap">
                 <div>
@@ -900,6 +1006,37 @@
       document.getElementById("altana-spec-json").textContent = JSON.stringify(spec, null, 2);
     }
 
+    function renderTextileMarketStrip() {
+      const strip = document.getElementById("textile-market-strip");
+      if (!strip) return;
+      const activeBuy = document.getElementById("buy-symbol").value;
+      const entries = Object.entries(TEXTILE_CORRIDOR_META);
+      strip.innerHTML = entries
+        .map(([sym, meta]) => {
+          const t = state.textileTickers[sym] ?? state.textileTickers[meta.tickerId] ?? null;
+          const fillable = t?.liquidityStatus === "FILLABLE_NOW";
+          const rateTxt = t?.bid > 0 ? Number(t.bid).toLocaleString("en-US") : `${Number(t?.lastPrice ?? 0).toLocaleString("en-US")}*`;
+          const volTxt = t?.baseVolume24h > 0 ? `$${Math.round(t.baseVolume24h).toLocaleString("en-US")} 24h` : "Indicative";
+          const dotColor = fillable ? "var(--celo-green)" : "var(--warn)";
+          return `
+            <button type="button" class="market-tile ${activeBuy === sym ? "selected" : ""}" data-select-corridor="${escapeHtml(sym)}">
+              <div class="pair"><span>${escapeHtml(sym)}</span><span style="color:${dotColor};font-size:0.68rem;">${fillable ? "● LIVE" : "○ IND"}</span></div>
+              <div class="rate">${escapeHtml(rateTxt)}</div>
+              <div class="meta">${escapeHtml(volTxt)}${meta.ripioCountry ? " · Ripio" : ""}</div>
+            </button>
+          `;
+        })
+        .join("");
+      strip.querySelectorAll("button[data-select-corridor]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.getElementById("sell-symbol").value = "USD₮";
+          document.getElementById("buy-symbol").value = btn.dataset.selectCorridor;
+          renderQuote();
+          renderTextileMarketStrip();
+        });
+      });
+    }
+
     function renderQuote() {
       const sellSymbol = document.getElementById("sell-symbol").value;
       const buySymbol = document.getElementById("buy-symbol").value;
@@ -938,12 +1075,16 @@
           ["Est. Gas / SWIFT Saved", `$${q.gas.gasCostUsd} gas · Saves ~$${q.legacyBankComparison.estimatedSavingsUsd} vs SWIFT`],
           ["Rate Feed", q.rateSource],
         ];
+        if (q.fallbackRail) {
+          rows.push(["Fallback Rail", `${q.fallbackRail.fallbackVenue} (${q.fallbackRail.fallbackTokenSymbol})`]);
+        }
         if (q.payout.ripioRampUrl) {
           rows.push(["Ripio Off-Ramp", `<a href="${escapeHtml(q.payout.ripioRampUrl)}" target="_blank" rel="noopener">Open Ripio ${escapeHtml(q.buyToken.symbol)} Ramp ↗</a>`]);
         }
         document.getElementById("quote-summary").innerHTML = rows
           .map(([k, v]) => `<div class="kv-item"><span>${escapeHtml(k)}</span><span>${k === "Ripio Off-Ramp" ? v : escapeHtml(v)}</span></div>`)
           .join("");
+        renderTextileMarketStrip();
         document.getElementById("quote-calldata").textContent = q.payout.erc8021TaggedCalldata;
         document.getElementById("quote-rfq").textContent = q.textileRfqRequest
           ? JSON.stringify(q.textileRfqRequest, null, 2)
@@ -1089,6 +1230,38 @@
     ["payroll-cap", "payroll-period", "payroll-fee-token"].forEach((id) => {
       document.getElementById(id).addEventListener("input", renderPayroll);
       document.getElementById(id).addEventListener("change", renderPayroll);
+    });
+    document.getElementById("preset-normal-btn").addEventListener("click", () => {
+      document.getElementById("payroll-cap").value = "1000";
+      state.payrollRevoked = false;
+      state.payrollExpired = false;
+      state.rogueInjected = false;
+      state.payrollItems = DEFAULT_PAYROLL_SCENARIO.items.map((x) => ({ ...x }));
+      renderPayroll();
+    });
+    document.getElementById("preset-tight-btn").addEventListener("click", () => {
+      document.getElementById("payroll-cap").value = "600";
+      state.payrollRevoked = false;
+      state.payrollExpired = false;
+      renderPayroll();
+    });
+    document.getElementById("toggle-rogue-btn").addEventListener("click", () => {
+      state.rogueInjected = !state.rogueInjected;
+      renderPayroll();
+    });
+    document.getElementById("toggle-expired-btn").addEventListener("click", () => {
+      state.payrollExpired = !state.payrollExpired;
+      renderPayroll();
+    });
+    document.getElementById("copy-digest-btn").addEventListener("click", () => {
+      if (state.lastPayrollPlan?.auditDigest) {
+        copyText(state.lastPayrollPlan.auditDigest, "SHA-256 audit digest");
+      }
+    });
+    document.getElementById("copy-altana-spec-btn").addEventListener("click", () => {
+      if (state.lastPayrollPlan?.altanaSessionSpec) {
+        copyText(JSON.stringify(state.lastPayrollPlan.altanaSessionSpec, null, 2), "Altana grantSession() spec");
+      }
     });
     document.getElementById("toggle-revoke-btn").addEventListener("click", () => {
       state.payrollRevoked = !state.payrollRevoked;

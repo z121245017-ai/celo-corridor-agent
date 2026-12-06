@@ -1,6 +1,6 @@
 {
   "name": "celo-corridor-agent",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "NovaCorridor — Autonomous Celo Mainnet Stablecoin Corridor, Multi-Currency Contractor Payroll, ERC-8004 Trustless Agent, ERC-8021 Attribution, Altana Policy Guard, and x402 Preflight Agent",
   "type": "module",
   "main": "./src/index.mjs",

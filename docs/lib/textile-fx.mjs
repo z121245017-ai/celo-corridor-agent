@@ -8,16 +8,62 @@ import { CELO_CHAIN_ID, CELO_PROTOCOLS, resolveToken } from "./celo-rpc.mjs";
 
 export const TEXTILE_TICKERS_URL = "https://api.textilecredit.com/tickers";
 export const TEXTILE_RFQ_V2_URL = "https://api.textilecredit.com/v2/rfq/quote";
+export const TEXTILE_SNAPSHOT_CAPTURED_UTC = "2026-12-06T03:13:55Z";
 
 /** Maps Celo corridor buy symbols to Textile public ticker IDs & Ripio ramp country codes. */
 export const TEXTILE_CORRIDOR_META = {
-  cNGN: { tickerId: "USDT_NGN", currency: "NGN", ripioCountry: null, ripioToken: null },
-  IDRX: { tickerId: "USDT_IDR", currency: "IDR", ripioCountry: null, ripioToken: null },
-  wBRL: { tickerId: "USDT_WBRL", currency: "BRL", ripioCountry: "BR", ripioToken: "WBRL" },
-  wARS: { tickerId: "USDT_WARS", currency: "ARS", ripioCountry: "AR", ripioToken: "WARS" },
-  wMXN: { tickerId: "USDT_MXN", currency: "MXN", ripioCountry: "MX", ripioToken: "WMXN" },
-  wCOP: { tickerId: "USDT_COP", currency: "COP", ripioCountry: "CO", ripioToken: "WCOP" },
+  cNGN: { tickerId: "USDT_NGN", usdcTickerId: "USDC_NGN", currency: "NGN", ripioCountry: null, ripioToken: null, mentoBackstop: null },
+  IDRX: { tickerId: "USDT_IDR", usdcTickerId: null, currency: "IDR", ripioCountry: null, ripioToken: null, mentoBackstop: null },
+  wBRL: { tickerId: "USDT_WBRL", usdcTickerId: null, currency: "BRL", ripioCountry: "BR", ripioToken: "WBRL", mentoBackstop: "BRLm" },
+  wARS: { tickerId: "USDT_WARS", usdcTickerId: null, currency: "ARS", ripioCountry: "AR", ripioToken: "WARS", mentoBackstop: null },
+  wMXN: { tickerId: "USDT_MXN", usdcTickerId: null, currency: "MXN", ripioCountry: "MX", ripioToken: "WMXN", mentoBackstop: null },
+  wCOP: { tickerId: "USDT_COP", usdcTickerId: null, currency: "COP", ripioCountry: "CO", ripioToken: "WCOP", mentoBackstop: null },
 };
+
+/**
+ * Resolves the live Textile FX ticker ID for a (sellSymbol, buySymbol) pair on Celo.
+ * Supports both USD₮ -> {cNGN, IDRX, wBRL, wARS, wMXN, wCOP} and USDC -> cNGN (USDC_NGN).
+ */
+export function resolveTextileTickerId(sellSymbol, buySymbol) {
+  const sell = resolveToken(sellSymbol);
+  const buy = resolveToken(buySymbol);
+  if (!sell || !buy) return null;
+  const meta = TEXTILE_CORRIDOR_META[buy.symbol];
+  if (!meta) return null;
+  if (sell.symbol === "USD₮") return meta.tickerId;
+  if (sell.symbol === "USDC" && meta.usdcTickerId) return meta.usdcTickerId;
+  return null;
+}
+
+/**
+ * Provides deterministic liquidity-fallback guidance when a Textile corridor has
+ * zero active RFQ bid (e.g., weekend/off-hours INDICATIVE_ONLY state).
+ */
+export function getCorridorFallbackRail(buySymbol, liquidityStatus) {
+  if (liquidityStatus === "FILLABLE_NOW") return null;
+  const buy = resolveToken(buySymbol);
+  const meta = buy ? TEXTILE_CORRIDOR_META[buy.symbol] : null;
+  if (!meta) return null;
+  if (meta.mentoBackstop) {
+    const backstopTok = resolveToken(meta.mentoBackstop);
+    return {
+      recommendedAction: "ROUTE_VIA_MENTO_24_7_AMM",
+      fallbackVenue: "Mento Broker",
+      fallbackTokenSymbol: meta.mentoBackstop,
+      fallbackTokenAddress: backstopTok?.address ?? null,
+      settlementContract: CELO_PROTOCOLS.MENTO_BROKER_PROXY,
+      reason: `${meta.tickerId} currently has no active Textile bid (${liquidityStatus}); Mento ${meta.mentoBackstop} provides 24/7 on-chain AMM settlement on Celo.`,
+    };
+  }
+  return {
+    recommendedAction: "QUEUE_FOR_ACTIVE_RFQ_WINDOW",
+    fallbackVenue: "Textile FX RFQ (next active desk window)",
+    fallbackTokenSymbol: buy.symbol,
+    fallbackTokenAddress: buy.address,
+    settlementContract: CELO_PROTOCOLS.TEXTILE_LIMIT_ORDER_REACTOR,
+    reason: `${meta.tickerId} is currently ${liquidityStatus} (bid=0); hold payout in treasury or quote again when Textile market makers reopen.`,
+  };
+}
 
 /** Snapshot fallback tickers captured from live api.textilecredit.com/tickers for offline/CI runs. */
 export const FALLBACK_TEXTILE_TICKERS = {
@@ -92,6 +138,18 @@ export const FALLBACK_TEXTILE_TICKERS = {
     low: 3545.45,
     baseVolume24h: 0,
     liquidityStatus: "INDICATIVE_ONLY",
+  },
+  USDC_NGN: {
+    tickerId: "USDC_NGN",
+    baseCurrency: "USDC",
+    targetCurrency: "NGN",
+    lastPrice: 1456.51,
+    bid: 1456.56,
+    ask: 1457.44,
+    high: 1456.65,
+    low: 1456.05,
+    baseVolume24h: 674.87,
+    liquidityStatus: "FILLABLE_NOW",
   },
 };
 

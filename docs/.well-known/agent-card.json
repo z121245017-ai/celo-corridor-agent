@@ -2,7 +2,7 @@
   "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
   "name": "NovaCorridor",
   "description": "Autonomous Celo Mainnet FX Corridor, Multi-Currency Contractor Payroll, Counterparty Risk Preflight, Altana Session-Key Policy Guard, and x402 Settlement Agent.",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "image": "https://z121245017-ai.github.io/celo-corridor-agent/icon.svg",
   "url": "https://z121245017-ai.github.io/celo-corridor-agent",
   "active": true,
@@ -17,7 +17,9 @@
     "altanaSessionGuard": true,
     "altanaKeyStore": "0x83b30935f36d6ccf9B1ec3b5E47F2866b97cd27c",
     "textileFxTickers": true,
+    "usdcNgnTextileCorridor": true,
     "ripioOffRampLinks": true,
+    "tamperEvidentAuditReceipts": true,
     "corridors": [
       "cNGN",
       "IDRX",
@@ -35,7 +37,7 @@
     {
       "name": "web",
       "endpoint": "https://z121245017-ai.github.io/celo-corridor-agent",
-      "version": "2.0.0"
+      "version": "2.1.0"
     },
     {
       "name": "MCP",

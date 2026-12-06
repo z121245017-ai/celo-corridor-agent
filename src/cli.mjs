@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  DEFAULT_PAYROLL_SCENARIO,
   FALLBACK_TEXTILE_TICKERS,
   FALLBACK_USD_RATES,
   buildAltanaSessionSpec,
@@ -15,6 +16,7 @@ import {
   runRiskPreflight,
   toDataSuffix,
   validateErc8004Manifest,
+  verifyPayrollAuditReceipt,
 } from "./index.mjs";
 
 const rawArgs = process.argv.slice(2);
@@ -63,8 +65,11 @@ async function main() {
       break;
     }
     case "payroll": {
-      const capUsd = Number(rest[0] ?? 1000);
+      const capArg = rest.find((a) => !a.startsWith("--"));
+      const capUsd = Number(capArg ?? 1000);
       const revoked = rest.includes("--revoked");
+      const expired = rest.includes("--expired");
+      const rogue = rest.includes("--rogue");
       const [net, fx, textile] = offline
         ? [
             { gasPriceWei: "202500000000" },
@@ -76,14 +81,44 @@ async function main() {
             fetchLiveUsdRates(),
             fetchTextileLiveTickers(),
           ]);
+      const items = DEFAULT_PAYROLL_SCENARIO.items.map((x) => ({ ...x }));
+      if (rogue) {
+        items.push({
+          id: "inv-rogue-test",
+          contractor: "Unallowlisted Router Probe (Adversarial)",
+          role: "Security Guardrail Test",
+          sellSymbol: "USD₮",
+          buySymbol: "cNGN",
+          sellAmountHuman: 50,
+          targetContractOverride: "0x000000000000000000000000000000000000dEaD",
+        });
+      }
       const plan = planPayrollBatch({
+        items,
         usdRates: fx.rates,
         rateSource: fx.source,
         textileTickers: textile.celoCorridors,
         gasPriceWei: net.gasPriceWei,
-        altanaSessionPolicy: { spendCapUsd: capUsd, spentInPeriodUsd: 0, revoked },
+        altanaSessionPolicy: {
+          spendCapUsd: capUsd,
+          spentInPeriodUsd: 0,
+          revoked,
+          ...(expired ? { expiresAtIso: "2020-01-01T00:00:00Z" } : {}),
+        },
       });
       console.log(JSON.stringify(plan, null, 2));
+      break;
+    }
+    case "verify-receipt": {
+      const target = rest[0];
+      if (!target) {
+        console.error("Usage: node src/cli.mjs verify-receipt <path/to/receipt.json>");
+        process.exit(1);
+      }
+      const receipt = JSON.parse(fs.readFileSync(path.resolve(target), "utf8"));
+      const result = verifyPayrollAuditReceipt(receipt);
+      console.log(JSON.stringify(result, null, 2));
+      if (!result.valid) process.exit(1);
       break;
     }
     case "altana-policy": {
@@ -125,7 +160,8 @@ Usage:
   node src/cli.mjs status
   node src/cli.mjs tickers [--offline]
   node src/cli.mjs quote [sell=USD₮] [buy=cNGN] [amount=250] [recipient] [--offline]
-  node src/cli.mjs payroll [sessionCapUsd=1000] [--revoked] [--offline]
+  node src/cli.mjs payroll [sessionCapUsd=1000] [--revoked] [--expired] [--rogue] [--offline]
+  node src/cli.mjs verify-receipt <path/to/receipt.json>
   node src/cli.mjs altana-policy [capUsd=1000] [period=week] [feeCurrency=USD₮]
   node src/cli.mjs preflight [address]
   node src/cli.mjs encode-8021 [code...]
